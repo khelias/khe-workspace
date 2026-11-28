@@ -19,12 +19,13 @@ regex = '''\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b'''
 [[rules]]
 id = "ee-isikukood"
 description = "Estonian personal ID code: century digit, birth date, serial and check digit."
-regex = '''\b[1-6]\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4}\b'''
+regex = '''(?:actions/runs/)?\b([1-6]\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4})\b'''
+secretGroup = 1
 
 [[rules.allowlists]]
-description = "GitHub Actions run ids are 11 digits and look like an ID code: the pin bots' commit messages link their run."
-regexTarget = "line"
-regexes = ['''github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+''']
+description = "GitHub Actions run ids are 11 digits and look like an ID code: the pin bots' commit messages and the weekly digest link their run. Only the digits right after actions/runs/ pass; an ID code elsewhere on the same line is still caught."
+regexTarget = "match"
+regexes = ['''^actions/runs/''']
 
 [[rules]]
 id = "ee-phone"
