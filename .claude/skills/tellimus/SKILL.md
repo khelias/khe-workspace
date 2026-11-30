@@ -15,8 +15,11 @@ or brand here. Talk to the operator in Estonian.
 
 1. **Which order.** `python3 -I scripts/order.py [--preview] status` lists
    them; with a number, `status <order>` prints its log and the customer's
-   answer. A new paid order: `order.py new <order>`. Test orders take
-   `--preview` on every call. The scripts run on the laptop with the
+   answer. A new paid order: `order.py new <order>`. A gift card becomes an
+   order when its recipient redeems it: `status` lists a redeemed card with
+   no folder, `new` takes the recipient's answers and refuses a card that is
+   not redeemed yet. When the operator refunds a card, stop it with
+   `order.py void <order>`. Test orders take `--preview` on every call. The scripts run on the laptop with the
    operator's `wrangler` login (agent-vm cannot reach the bucket).
 2. **The next stage** is the first in the table after the log's last
    entry. Run it, then `order.py stage <order> <stage> "<note>"`. A change
