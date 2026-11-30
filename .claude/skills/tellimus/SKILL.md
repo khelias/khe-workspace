@@ -45,5 +45,9 @@ or brand here. Talk to the operator in Estonian.
 7. **After `shipped`**, `done` writes the stats; `order.py purge` lists
    orders 30 days past shipping, and any order untouched for 180 days (one
    that ended early, refunded), and deletes them on the operator's yes; a
-   refunded order can go at once with `purge --now <order>`.
+   refunded order goes at once with `purge --now <order>`, on the same yes.
+   The customer's mails hold plans, title pages and photos that no script
+   deletes: at `done`, and when a purge deletes an order that ended early,
+   ask the operator to delete that order's mails from the mailbox (sent,
+   archive and bin too).
    Nothing of an order goes into a repo (khe-makett `AGENTS.md` Rule 1).
