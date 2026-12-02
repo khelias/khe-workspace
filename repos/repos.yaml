@@ -81,7 +81,7 @@ repos:
     topics: maps,react,travel,trip-planner,typescript
   - name: khe-albums
     url: https://github.com/khelias/khe-albums.git
-    check: .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy && .venv/bin/python -m pytest -q
+    check: .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy && .venv/bin/python -m pytest -q && npm run -s check
     description: "Picks the frames for family albums from the home photo library and marks them as Apple Photos favourites"
     visibility: private
     topics: apple-photos,photo-library,photography,python
