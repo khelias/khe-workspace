@@ -21,11 +21,12 @@ or brand here. Talk to the operator in Estonian.
    not redeemed yet. When the operator refunds a card, stop it with
    `order.py void <order>`. Test orders take `--preview` on every call. The scripts run on the laptop with the
    operator's `wrangler` login (agent-vm cannot reach the bucket).
-2. **The next stage** is the first in the table after the log's last
-   entry. Run it, then `order.py stage <order> <stage> "<note>"`. A change
-   the customer asked for goes back to `model` or `colours`; log each pass.
-   `status` names the due days of an order waiting for files: one reminder on
-   the first, the closing mail on the second. When the rooms cannot be had,
+2. **The next stage**: `order.py [--preview] next <order>` prints it, who
+   does it, what it needs and the command (khe-makett ADR-003), the waits,
+   reminders, `no3d`, a changed approval and a stale build included; fill a
+   placeholder in the command from the folder. Run it, then `order.py stage
+   <order> <stage> "<note>"`. A change the customer asked for goes back to
+   `model` or `colours`; log each pass. When the rooms cannot be had,
    `order.py no3d <order> "<reason>"`: the parts are built without the QR,
    `kodu` is skipped, and the 70 EUR mail is drafted.
 3. **Stop at an operator stage** with one message saying what is needed and
