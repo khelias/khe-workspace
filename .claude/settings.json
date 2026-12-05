@@ -19,6 +19,14 @@
       "Bash(gh pr merge:*)",
       "Bash(gh pr update-branch:*)",
       "Bash(gh pr comment:*)"
+    ],
+    "deny": [
+      "Bash(ssh khe@docker-vm*)",
+      "Bash(ssh *khe@docker-vm*)",
+      "Bash(ssh *-l khe*docker-vm*)",
+      "Bash(scp *khe@docker-vm*)",
+      "Bash(sftp *khe@docker-vm*)",
+      "Bash(rsync *khe@docker-vm*)"
     ]
   },
   "hooks": {

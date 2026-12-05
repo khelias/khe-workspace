@@ -116,9 +116,10 @@ hooks"; below is what is Claude Code's own.
   sandbox: no `dangerouslyDisableSandbox` retry, outbound to GitHub, npm,
   PyPI, Anthropic, Debian and Hinnavaatlus only, `~/.ssh` and `~/.config/khe`
   unreadable; git, `git push` and `gh` work inside it. Sessions start in auto
-  mode; `ssh`, `scp` and the HA scripts run outside the sandbox only when the
-  call holds that one command (no `cd`, pipe or redirect), and each asks the
-  operator,. The K2 printer is the `k2` MCP server: its `print` asks on every
+  mode; `/usr/local/bin/docker-vm-agent`, called by that full path, runs
+  outside the sandbox without asking; `ssh`, `scp` and the HA scripts run
+  outside it only when the call holds that one command (no `cd`, pipe or
+  redirect), and each asks the operator. The K2 printer is the `k2` MCP server: its `print` asks on every
   call and no other tool of that server does; `openscad`, and `orca-slicer`
   through khe-meta's `k2_slice.py` run in the sandbox without asking. There is
   no browser pane and no Claude in Chrome: Playwright's Chromium is in

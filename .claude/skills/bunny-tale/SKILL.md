@@ -19,7 +19,8 @@ rendered by `scripts/scenes/` ("Arhiveeri jutt" step 4), which the operator
 approves before it is kept.
 
 Archiving needs no audio. The reading is exported (`scripts/export.py`) and
-uploaded to the audio store (`scripts/upload_audio.sh`) on the laptop, and a
+uploaded to the audio store (`scripts/upload_audio.sh`, through
+`docker-vm-agent`) on the laptop, and a
 story is published to khe.ee/stories/ by its `published:` line; the push to
 `main` deploys both builds of the stories app (its AGENTS.md "Deploy").
 

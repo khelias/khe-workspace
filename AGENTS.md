@@ -24,8 +24,10 @@ session allows it
 where the session refuses `git push` or `ssh` (the work account's Claude
 instance), the operator runs them from a handover:
 
-- The agent pushes, opens the PR, turns on auto-merge and runs
-  `ssh khe@docker-vm "..."` itself. A handover, where needed, comes once,
+- The agent pushes, opens the PR and turns on auto-merge itself. On
+  docker-vm it runs `docker-vm-agent <verb>` (`docker-vm-agent help` lists
+  them), never ssh as `khe`: root work there goes through git and a deploy,
+  or a handover `ssh -t khe@docker-vm "..."`. A handover, where needed, comes once,
   when the work is done, as one copy-pasteable block chained with `&&` in
   the order it must run, cleanup included, so a failure stops the rest.
   Split it only where a step needs checking before the next.
