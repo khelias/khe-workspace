@@ -38,7 +38,7 @@ git fetch --quiet && git log --oneline @{u}..
 python3 scripts/docs-check.py --meta
 ```
 
-- Docs off the standard (`AGENTS.md` "Code and docs"): list what
+- Docs off the standard (the `docs-standard` skill): list what
   `docs-check.py` prints, grouped by repo, as one item; each `META` line
   carries its fix.
 

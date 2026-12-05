@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Report where the estate's docs leave the standard in AGENTS.md "Code and docs".
+"""Report where the estate's docs leave the docs-standard skill's standard,
+and where the root AGENTS.md and CLAUDE.md, which every session loads, pass
+their shared line ceiling or width.
 
 Prints one line per problem and exits 1 if it printed any. Changes nothing:
 each --meta line ends with the gh command that would fix it.
@@ -51,10 +53,18 @@ EXTRA_META = [
     },
 ]
 
+# Every session loads these two, so they share one ceiling (AGENTS.md
+# "Judgement": a new rule replaces or shortens an old one).
+RULE_FILES = ("AGENTS.md", "CLAUDE.md")
+RULE_LINES = 200
+RULE_WIDTH = 80
+
 # The link text may hold one level of brackets, as an image inside a link does.
 LINK_RE = re.compile(
     r"\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*\)"
 )
+# A line that is only a URL, bare or as one Markdown link, may be wider.
+URL_RE = re.compile(r"\[(?:[^\[\]]|\[[^\]]*\])*" + LINK_RE.pattern + r"|https?://\S+")
 REF_RE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))")
 CODE_SPAN_RE = re.compile(r"`+[^`]*`+")
 # Any indent, since a fence inside a list item sits deeper than three spaces.
@@ -171,6 +181,25 @@ def check_repo(name: str, repo: Path, entry: dict[str, str]) -> list[str]:
     return problems
 
 
+def check_rule_files(root: Path) -> list[str]:
+    problems: list[str] = []
+    total = 0
+    for name in RULE_FILES:
+        path = root / name
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        total += text.count("\n")  # as wc -l counts
+        for number, line in enumerate(text.split("\n"), 1):
+            only_url = len(URL_RE.findall(line)) == 1 and not URL_RE.sub("", line).strip(" -*()[].,;:")
+            if len(line) > RULE_WIDTH and not only_url:
+                problems.append(f"RULES {ROOT_NAME} {name}:{number}: {len(line)} characters, over {RULE_WIDTH}")
+    if total > RULE_LINES:
+        problems.append(
+            f"RULES {ROOT_NAME} {' + '.join(RULE_FILES)}: {total} lines, over {RULE_LINES}; "
+            "a new rule replaces or shortens an old one"
+        )
+    return problems
+
+
 def gh_json(*args: str) -> object:
     try:
         out = subprocess.run(["gh", *args], capture_output=True, text=True)
@@ -251,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     entries = read_manifest(root / "repos" / "repos.yaml")
     clones = clones_dir(root)
-    problems = check_repo(ROOT_NAME, root, {"visibility": "public"})
+    problems = check_repo(ROOT_NAME, root, {"visibility": "public"}) + check_rule_files(root)
     for entry in entries:
         repo = clones / entry["name"]
         if not (repo / ".git").exists():

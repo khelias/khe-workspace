@@ -70,7 +70,9 @@ For each operator correction in this session, look for the same one in the
 auto memory (`MEMORY.md` and its feedback files) and, when unsure, in past
 session transcripts. Seen before: propose a one-line entry for the root
 `AGENTS.md` Judgement list, or a hook if it can be checked mechanically, as
-a diff with a one-line reason. Apply it only on the operator's yes. Under
+a diff with a one-line reason. The root `AGENTS.md` and `CLAUDE.md` stay
+within 200 lines together (`docs-check.py` reports it), so the entry
+replaces or shortens one. Apply it only on the operator's yes. Under
 `/goal`, with no operator to answer, put the proposal in the Outcome and the
 closing message instead. First time: nothing here. Auto memory keeps
 one-off corrections.

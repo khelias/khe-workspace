@@ -14,7 +14,7 @@ alongside this file.
 
 - **Commits and pushes go through the same gate.** `.agents/hooks/commit-gate-adapter.sh`
   wraps `.claude/hooks/commit-gate.sh` on `run_command`, so every rule in `AGENTS.md`
-  "Workspace hooks" applies here too. Two differences from Claude Code: the adapter denies
+  "Workspace hooks" and [docs/commit-gate.md](docs/commit-gate.md) applies here too. Two differences from Claude Code: the adapter denies
   when `jq`, the payload or the gate is missing and on any non-zero gate exit, but
   `.agents/hooks.json` has no `onFailure`, so what an adapter crash or its timeout does is
   Antigravity's default, unverified; and the gate's `KHE_PR_SKIP` message becomes a

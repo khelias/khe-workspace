@@ -190,6 +190,32 @@ class DocsCheckTest(unittest.TestCase):
         (path / "notes.md").write_text("[x](gone.md)\n")
         self.assertEqual(self.ws.run(), (0, []))
 
+    def rules(self, agents: int, claude: int, extra: str = "") -> tuple[int, list[str]]:
+        self.ws.repo("", {"AGENTS.md": "x\n" * agents + extra, "CLAUDE.md": "x\n" * claude}, root=True)
+        return self.ws.run()
+
+    def test_rule_files_at_200_lines_pass(self) -> None:
+        self.assertEqual(self.rules(150, 50), (0, []))
+
+    def test_rule_files_over_200_lines_fail(self) -> None:
+        code, lines = self.rules(151, 50)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("201 lines, over 200", lines[0])
+
+    def test_rule_line_over_80_characters_fails(self) -> None:
+        code, lines = self.rules(10, 10, "ä" * 80 + "\n" + "y" * 81 + "\n")
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, ["RULES khe-workspace AGENTS.md:12: 81 characters, over 80"])
+
+    def test_a_long_line_that_is_only_a_url_passes(self) -> None:
+        url = "https://github.com/khelias/khe-architecture/blob/main/decisions/023-a-long-name.md"
+        extra = f"{url}\n  ([estate ADR-023]({url})),\n  [`agent-vm.md`]({url}).\n"
+        self.assertEqual(self.rules(10, 10, extra), (0, []))
+        self.assertEqual(self.rules(10, 10, f"see [the ADR]({url}) for more\n")[0], 1)
+        self.assertEqual(self.rules(10, 10, f"- [the ADR]({url})\n"), (0, []))
+        self.assertEqual(self.rules(10, 10, f"[a]({url}) [b]({url})\n")[0], 1)
+
     def test_manifest_reads_one_line_keys_with_colons(self) -> None:
         manifest = Path(self.tmp.name) / "m.yaml"
         manifest.write_text(

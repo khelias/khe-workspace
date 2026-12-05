@@ -1,0 +1,157 @@
+# The commit gate
+
+The full rules of the workspace commit gate, and the other workspace hooks.
+The root `AGENTS.md` "Workspace hooks" keeps one line per rule a session
+needs while working; this page holds how the gate reads a command and every
+case it refuses. Each refusal explains itself in its message, so this page
+is for changing the hooks or understanding a refusal, not for daily work.
+
+## Where it runs
+
+- The gate is `.claude/hooks/commit-gate.sh`, with `hook-bypass.awk` and
+  `pii-rules.toml` beside it. Claude Code runs it as a `PreToolUse` hook on
+  every Bash call; Antigravity runs it through
+  `.agents/hooks/commit-gate-adapter.sh`. What each harness's hook does when
+  the gate itself fails is in `CLAUDE.md` "Harness facts" and `GEMINI.md`.
+- It runs under macOS `/bin/bash` 3.2 on the laptop and bash 5 on agent-vm.
+  It needs `jq`; without it, or without a readable command in the hook
+  payload, every call is blocked.
+- On the laptop it runs `check:` on nvm's default Node and Homebrew's tools,
+  because the desktop app hands the hooks and the Bash tool a PATH with
+  every nvm version, oldest first, and `/usr/bin` (macOS's python3 3.9)
+  before Homebrew (`.claude/hooks/nvm-default.sh`). The `node-path.sh`
+  `SessionStart` hook puts the same two first in the Bash tool's PATH.
+  agent-vm has no Homebrew.
+- The gate reads no rule text from `AGENTS.md`; changing this page or
+  `AGENTS.md` does not change what it does.
+
+## Which repo a commit belongs to
+
+The gate knows a repo listed in `repos/repos.yaml` by its git common dir
+under `repos/` of the session root or the main checkout, so a worktree of
+`repos/<name>` is gated wherever it sits, else by a remote that is its
+`url:` or its checkout. Any other repo inside the workspace is blocked;
+repos outside it, such as scratch repos, pass. It refuses rather than
+passes when it cannot decide: a commit whose repo it cannot resolve (a
+shell variable in `-C` or `cd`), a push or a call it cannot read.
+
+It follows a `cd`, `pushd` or `popd` only as far as the shell would: one in
+a subshell, a pipeline or a `&` list ends there, and one that may not run
+(after `&&` or `||`, inside `if`, `case` or a loop, at the end of a
+pipeline), like a function definition or a `cd` it cannot read (behind
+`command`, `eval` or an option, or as an argument), leaves a later git call
+without `-C <absolute path>` refused. Put the `cd` first in the call or use
+`git -C`.
+
+## Before a commit, in this order
+
+1. **`check:`.** The gate runs the repo's `check:` from `repos/repos.yaml`
+   before the commit and blocks it on failure, with the last 40 lines of
+   output. Fix the cause; never work around the gate. A worktree of
+   `repos/<name>` needs its dependencies installed before the first commit.
+2. **The code review.** A commit that may include code, in every gated
+   repo, private ones included, needs a review in the session: any staged,
+   unstaged or untracked file other than `md txt pdf png jpg jpeg gif webp
+   svg` counts as code (a file without an extension is code; a rename
+   counts both names). The evidence is read from the session transcript,
+   once per session: in Claude Code a `Skill` call to `code-review`, in the
+   transcript or a subagent's (a `/code-review` the operator types is not
+   recognised), in Antigravity an `invoke_subagent` of `code-reviewer`. It
+   is checked before the personal-data scan and `check:`.
+   `KHE_REVIEW_SKIP="<reason>" git commit ...` skips only this check; an
+   empty value or a mention inside a message does not. No readable
+   transcript blocks a code commit. Another session's dirty files in the
+   same tree count too: work in a worktree.
+3. **`pr: true` repos stay off `main`.** In a repo that `repos/repos.yaml`
+   marks `pr: true` (estate ADR-023) it refuses a commit on `main`, the
+   remote's default branch or a detached HEAD. It runs before the command,
+   so `git switch -c x && git commit` in one call is checked against the old
+   branch: run the switch as a command of its own first.
+   `KHE_PR_SKIP="<reason>" git commit ...` skips only this rule, for an
+   emergency; the gate passes the reason to the harness, which shows it to
+   the operator in its own way (Claude Code as a message, Antigravity as a
+   `force_ask`). It may stand beside `KHE_REVIEW_SKIP` in either order.
+4. **Personal data.** In every repo, the root included, unless
+   `repos/repos.yaml` marks it `private: true`, the gate scans the lines the
+   commit adds (staged, unstaged, untracked) and the message against the
+   gitleaks patterns in `pii-rules.toml` (MAC, isikukood, phone, Estonian
+   coordinates, e-mail, LAN address). Pattern-only: names and street
+   addresses are not caught and stay a judgement call. Commits made by
+   merge, cherry-pick, revert or rebase are not scanned, and a same-call
+   `git add -f` is refused: force-add first, then commit. A false positive
+   gets an allowlist entry with a reason in `pii-rules.toml`. A missing
+   gitleaks, a missing or broken rules file, or a file git cannot read
+   blocks the commit, and so does a scan that gets no temporary directory
+   or whose repo git cannot list the changes of.
+
+## Staging
+
+The gate refuses `git add -A`, `git add .`, `git add -u` and `git commit
+-a`, which would sweep another session's files into the commit. Stage by
+path. A plan file in `repos/khe-meta/plans/` is committed by its own path,
+in its own commit.
+
+## Skipping hooks
+
+The gate refuses `--no-verify` and `-n` on a commit, `--no-verify` on a
+push, and core.hooksPath overrides (`-c` or `--config-env`, an included
+config file, `GIT_CONFIG_*` before a commit or push, `git config
+core.hooksPath`), behind any wrapper such as `timeout` or `xargs`.
+`hook-bypass.awk` reads them with shell quoting, so a message or heredoc
+that only mentions one passes. The same awk reads every shell command for
+all the gate's rules, so a quoted, escaped or `$'...'` subcommand (`git
+"commit"`, `git c\ommit`) is still a commit or push, and one behind a git
+option the gate cannot read, or inside `$(...)`, backticks or `<(...)`, is
+refused. Without that file a call that commits, pushes or runs `git config`
+is blocked.
+
+## Pushes
+
+Estate ADR-023 keeps these with the operator; the gate refuses:
+
+- any force push (`--force*`, `-f`, `--mirror`, a `+ref`);
+- deleting `main` (the default branch) or `--prune`, in any repo;
+- a push that moves `main` of a `pr: true` repo, a bare `git push` there
+  from `main` included, and `--all` there;
+- in a repo with a `release_tag:` (khe-ui), `--tags`, `--follow-tags` or a ref matching it;
+- a wildcard refspec in a `pr: true` repo or one with a `release_tag:`;
+- `gh pr merge --admin`;
+- a push it cannot read: a value from a variable, `GIT_DIR` or
+  `GIT_WORK_TREE`, any global option before `push` but `-C`, or `HEAD`
+  after a branch switch in the same call;
+- a push that could run a command of its choosing: `--receive-pack`,
+  `--exec`, `GIT_SSH*`, `GIT_CONFIG_*`, an ASKPASS, `GIT_PROXY_COMMAND`,
+  `GIT_EXEC_PATH`.
+
+## What it cannot see
+
+The gate reads the command line only: a git command inside a quoted string
+with spaces (`ssh "..."`, `bash -c '...'`), a script or an alias is not
+seen. That is why a session never commits or pushes on docker-vm.
+
+## Session start and the other hooks
+
+- **Every session start syncs the repos.** The session-start hook, which
+  Claude Code's `SessionStart` hook (`.claude/hooks/session-start.sh`) and
+  Antigravity's adapter both run (Codex has none yet), fast-forwards each
+  repo under `repos/` that is on a clean `main` (`scripts/workspace.sh
+  sync`). The root is never fast-forwarded, since its hooks run outside the
+  sandbox: `behind` asks for a pull after reading what changed. It prints
+  only what needs a look: `missing`, `branch`, `dirty`, `ahead` and `failed`
+  name a repo it did not update, `npm ci` one it updated whose lock file
+  changed. A `**Running:**` line names a plan changing those repos; one
+  ending in `quiet <h>h` has seen no commit in six hours, in its plan file
+  or its repos, and may be a run that ended.
+- From the laptop's personal instance, Claude Code's session start also
+  syncs this workspace's memory with agent-vm (`scripts/memory-sync.py`); a
+  `memory sync:` line names the notes that came from agent-vm, a note that
+  differed on both machines or a sync that stopped.
+- A Claude Code turn cut by an API error leaves a line: the `StopFailure`
+  hook `.claude/hooks/stop-failure.sh` (async, never blocks) appends the UTC
+  time, session id, error (`rate_limit` for the usage limit) and transcript
+  path to the main checkout's gitignored `.claude/state/stop-failures.log`,
+  trimmed to 200 lines; `next` reports the last day's.
+- A `Stop` prompt hook in `.claude/settings.json` sends a turn back when it
+  ends on the operator's choice in prose instead of the question card; it
+  lets through a turn a hook already sent back, which should let a `/goal`
+  run's turns pass.
