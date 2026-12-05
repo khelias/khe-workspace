@@ -37,6 +37,7 @@ repos:
   - name: khe-home-assistant
     url: https://github.com/khelias/khe-home-assistant.git
     check: bash scripts/check.sh
+    pr: true
     description: "Home Assistant configuration for one house: YAML packages, a dashboard generator and a 3D house card"
     visibility: public
     homepage: https://khe.ee/ha/
