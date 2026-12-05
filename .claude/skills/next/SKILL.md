@@ -158,8 +158,13 @@ and the closing question.
   are filled.
 - Each with `mcp__ccd_session__start_session`: `initiation` `user_asked`,
   `context` `fresh`, `use_worktree` false, this session's permission mode,
-  the model from the plan's `## Run` (a "sonnet with `/advisor opus`" plan
-  on opus, since the advisor cannot be set from here). The brief is the
+  the model from the plan's `## Run`. The advisor cannot be passed to a
+  session: every new session reads the one saved in user settings
+  (`advisorModel` in the instance's `settings.json`). A "sonnet with
+  `/advisor opus`" pick starts on sonnet once that is opus; when it is
+  not, ask the operator to run `/advisor opus` here first. An opus pick
+  would get that advisor too, so it waits for a batch with no advisor
+  picks, and the report says so. The brief is the
   Run line, the plan's TL;DR and: "On a khe-meta `index.lock` or a rejected
   push, wait a minute, rebase onto `origin/main` and retry."
 - Then `mcp__ccd_host__request_keep_awake`, and the report: what started,

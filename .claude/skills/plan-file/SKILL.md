@@ -76,18 +76,23 @@ it working and Close out stay there, since they apply to every change.
   session as text in its brief, not as an active goal: the new session
   works to it as its task, and the goal evaluator runs only if the operator
   types the `/goal` line there. Say which model the goal session should
-  run: `sonnet` when
-  every step is mechanical and spelled out, `opus` when steps leave
-  judgement calls, and `sonnet` with `/advisor opus` when most steps are
-  mechanical but a few leave a call: Sonnet runs the work and consults
-  Opus at decision points
-  ([advisor](https://code.claude.com/docs/en/advisor)). The card passes
+  run. The default is `sonnet` with `/advisor opus`: Sonnet runs the work
+  and consults Opus at decision points
+  ([advisor](https://code.claude.com/docs/en/advisor)). `sonnet` alone
+  when every step is mechanical and spelled out. `opus` only when most
+  steps are judgement calls (layout and copy, an ADR's wording, a security
+  boundary), with that reason in `## Run`: Opus costs twice Sonnet per
+  token, and parallel Opus runs, each with an Opus advisor, hit the usage
+  limit on 2026-11-30. A run of mostly mechanical steps with a few calls
+  is not an opus run. The card passes
   that model as `start_session`'s `model`, so the session starts on it
   rather than on the app's last pick; the operator sets `/advisor opus`
   there. Pick the model before the session starts, since switching models
-  inside a session drops the earlier thinking. `/advisor` saves to user settings and an Opus main
-  model accepts an Opus advisor, so after the run `/advisor off` keeps it
-  from doubling later Opus sessions. The advisor reads the same
+  inside a session drops the earlier thinking. `/advisor` saves to user
+  settings, which every new session reads, and an Opus main model accepts
+  an Opus advisor, so an opus run starts after `/advisor off`, and a
+  sonnet run's `/advisor off` at its end keeps the advisor off later Opus
+  sessions. The advisor reads the same
   transcript, so it does not replace the `plan-checker` agent's check below.
   A `/goal` run marks what it is changing, because neither machine can see
   the other's running work. Before its first edit it pulls khe-meta, reads
