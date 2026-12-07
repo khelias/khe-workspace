@@ -44,6 +44,18 @@ endings and real symlinks before the first clone:
 `git config --global core.autocrlf false` and
 `git config --global core.symlinks true`.
 
+The repo checks need more there. Turn on Developer Mode (for the symlinks) and
+set once, then restart the apps that run commits:
+`npm config set script-shell "C:\Program Files\Git\bin\bash.exe"`,
+`setx PYTHONUTF8 1` and `setx MSYS winsymlinks:nativestrict`, and install
+`tzdata` into the default Python (`python3 -m pip install tzdata`).
+
+Repos with Python dependencies (khe-albums, khe-bunny-tales, khe-home-assistant,
+khe-house3d, khe-kavand, khe-makett, ha-estfeed) keep them in their own `.venv`,
+whose programs are in `.venv/Scripts` on Windows; khe-makett's needs `tzdata`
+too. ha-estfeed's tests need Linux or macOS (Home Assistant), so commit there
+from agent-vm or the Mac.
+
 ```bash
 git clone https://github.com/khelias/khe-workspace.git
 cd khe-workspace

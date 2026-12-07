@@ -190,7 +190,7 @@ cmd_running() {
     GIT_OPTIONAL_LOCKS=0 "${sgit[@]}" -C "$meta" \
         grep -E '^\*\*Running:\*\* ' origin/main -- 'plans/*.md' 2>/dev/null \
         | sed -e 's|^origin/main:plans/||' -e 's|\.md:\*\*Running:\*\* |: |' \
-        | grep -E '^[a-z0-9-]{1,80}: (laptop|agent-vm) [0-9]{4}-[0-9]{2}-[0-9]{2}( [a-z0-9-]{1,40}){1,16}$' \
+        | grep -E '^[a-z0-9-]{1,80}: (laptop|agent-vm|windows) [0-9]{4}-[0-9]{2}-[0-9]{2}( [a-z0-9-]{1,40}){1,16}$' \
         | head -n 20 \
         | while IFS= read -r line; do
             local plan="${line%%:*}" newest t repo dir hours

@@ -76,6 +76,7 @@ plan root "$old" "agent-vm 2026-11-27 khe-workspace"
 plan missing "$old" "laptop 2026-11-27 not-cloned"
 plan new-plan "$fresh" "laptop 2026-11-27 old-repo"
 plan malformed "$fresh" "laptop yesterday old-repo"
+plan windows "$fresh" "windows 2026-11-27 old-repo"
 git -C "$meta" push -q origin main
 git -C "$meta" fetch -q origin
 
@@ -91,7 +92,8 @@ expect_eq "khe-workspace maps to the root" "$(line root)" "root: agent-vm 2026-1
 expect_eq "repo not cloned: no suffix" "$(line missing)" "missing: laptop 2026-11-27 not-cloned"
 expect_eq "fresh plan commit: no suffix" "$(line new-plan)" "new-plan: laptop 2026-11-27 old-repo"
 expect_eq "malformed line dropped" "$(line malformed)" ""
-expect_eq "six lines, the malformed one dropped" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" 6
+expect_eq "windows is a machine name" "$(line windows)" "windows: windows 2026-11-27 old-repo"
+expect_eq "seven lines, the malformed one dropped" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" 7
 
 echo
 if ((failures > 0)); then
