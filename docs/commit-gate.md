@@ -13,7 +13,8 @@ is for changing the hooks or understanding a refusal, not for daily work.
   every Bash call; Antigravity runs it through
   `.agents/hooks/commit-gate-adapter.sh`. What each harness's hook does when
   the gate itself fails is in `CLAUDE.md` "Harness facts" and `GEMINI.md`.
-- It runs under macOS `/bin/bash` 3.2 on the laptop and bash 5 on agent-vm.
+- It runs under macOS `/bin/bash` 3.2 on the laptop, bash 5 on agent-vm and
+  Git Bash on Windows.
   It needs `jq`; without it, or without a readable command in the hook
   payload, every call is blocked.
 - On the laptop it runs `check:` on nvm's default Node and Homebrew's tools,

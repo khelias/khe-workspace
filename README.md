@@ -36,6 +36,14 @@ The layout follows the common 2026 multi-repo pattern for coding agents, see
 
 ## Run it
 
+The hooks need bash, `git`, `jq`, `python3`, `gitleaks`, `gh` and `node` on
+PATH. On Windows that bash is Git Bash, `python3` comes from the Python
+Install Manager (python.org's installer gives only `python` and `py`), and
+git must check out LF line
+endings and real symlinks before the first clone:
+`git config --global core.autocrlf false` and
+`git config --global core.symlinks true`.
+
 ```bash
 git clone https://github.com/khelias/khe-workspace.git
 cd khe-workspace

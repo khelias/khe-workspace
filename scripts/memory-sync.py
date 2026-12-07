@@ -10,7 +10,6 @@ newer copy. Both sides are backed up before any write.
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import io
 import json
@@ -387,6 +386,9 @@ def describe(side: str, ops: list[Op]) -> list[str]:
 def sync(local_side: LocalSide, remote_side: RemoteSide, paths: Paths, dry_run: bool = False) -> int:
     if dry_run:
         return sync_sides(local_side, remote_side, paths, dry_run)
+    # Imported here because Windows has no fcntl and main() returns before sync() there.
+    import fcntl
+
     paths.state.parent.mkdir(parents=True, exist_ok=True)
     paths.state.parent.chmod(0o700)
     with paths.lock.open("w") as lock:
