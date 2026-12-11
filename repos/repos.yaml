@@ -93,6 +93,13 @@ repos:
     visibility: public
     homepage: https://khe.ee/workshop/
     topics: 3d-printing,cad,openscad,parametric-design
+  - name: khe-workshop-data
+    url: https://github.com/khelias/khe-workshop-data.git
+    private: true
+    check: python3 scripts/check.py
+    description: "The household's 3D-printing record: every project with its state, the printer's job history and the private side of Töökoda"
+    visibility: private
+    topics: 3d-printing,data,printing-history
   - name: khe-house3d
     url: https://github.com/khelias/khe-house3d.git
     check: bash scripts/check.sh

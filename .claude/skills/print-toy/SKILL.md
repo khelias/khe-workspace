@@ -8,8 +8,8 @@ description: Turn a child's wish into a printed toy on the K2 - find two or thre
 Proven models first, our own design last. Three own sculpted figures failed
 where a downloaded one printed on the first try, so the loop starts by searching.
 The printer, its tools, the colours and the go rule are in khe-meta
-`house/k2-printer.md`; the toy record is khe-meta `house/parts/toys/README.md`.
-Talk to the operator in Estonian. This file is public: no names or other family
+`house/k2-printer.md`; every toy is a project in khe-workshop-data
+`projects/<id>/` (its `AGENTS.md` has the fields). Talk to the operator in Estonian. This file is public: no names or other family
 detail here.
 
 1. **The wish.** Take the reference when there is one (a picture, a link, a
@@ -24,10 +24,10 @@ detail here.
    the operator or the children pick.
 3. **Get it.** Printables downloads without a login, MakerWorld with the
    operator logged in. Ask before each download, with its name, source and size.
-   The files go to the toy's folder under khe-meta `house/parts/toys/`, so
-   agent-vm can slice them too. A downloaded model or a remix of it never goes
-   into khe-workshop, an artifact or any public build; most licences allow a
-   private remix and forbid sharing it.
+   The files go to the toy's project folder, so agent-vm can slice them too; one
+   over 10 MB stays out of git (khe-workshop-data `AGENTS.md` "Files"). A
+   downloaded model or a remix of it never goes into khe-workshop, an artifact
+   or any public build; most licences allow a private remix and forbid sharing it.
 4. **Remix.** `k2_import_3mf.py list`, then `extract` with the slot mapping
    (`k2-printer.md` "Colours and flush"). Every colour change costs a flush, so
    keep colour where it reads (a red nose) and drop it where it adds little.
@@ -38,8 +38,12 @@ detail here.
    preview goes to the operator with the time and flush grams, again after any
    change, and nothing starts before their "prindi" for that file. A camera frame
    after the first layers.
-6. **Record** one row in the toy README: source, designer, licence, slots and
-   colours, time, grams, changes, printed date and result.
+6. **Record** in the project: `project.json` (kind, state, `files` matching the
+   printer's file name, source, licence, the slice under `waiting` until it has
+   printed) and its README (designer, slots and colours, time, grams, changes,
+   result under `## Decisions`). After the print session run
+   `python3 scripts/sync_prints.py` there (khe-meta `house/k2-printer.md` for
+   agent-vm), then set the state, and commit and push khe-workshop-data.
 
 **Nothing fits.** Design only the missing part. Show concept pictures before
 building anything. A mechanism of our own gets a small test piece first. A
