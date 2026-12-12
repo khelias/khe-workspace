@@ -103,8 +103,8 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   answering or changing anything; what the agent already knew gets undone.
 - **Write short from the first draft.** Each user-facing string makes one point;
   an explanation beside the thing it explains is cut.
-- **Show a layout change as phone and tablet pictures before it goes live**; a
-  plan's table of spans is not a look.
+- **Show a layout change as phone and tablet pictures before it goes live**,
+  a rewrite as old-beside-new close-ups by day and night; numbers are no look.
 - **Ask in the operator's words, only what transcripts, sessions and git cannot
   answer**: a card names the thing and the choice, not the mechanism.
 
