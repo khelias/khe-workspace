@@ -14,5 +14,10 @@ yet, until it moves there.
   git, `git push` and `gh` work inside it.
 - There is no browser pane and no Claude in Chrome; Playwright stands in,
   with its Chromium in `~/.cache/ms-playwright` (runbook "Sandbox").
+- Data and picture work uses `~/.local/share/khe/py-tools/bin/python`
+  (pandas, numpy, Pillow, matplotlib, trimesh).
+- ha-estfeed and khe-albums need a newer Python than Debian's, and no
+  `python3.14` is on `PATH`: a worktree's venv is built with
+  `"$(uv python find 3.14)" -m venv .venv`.
 - Parallel sessions use `repos/<name>` worktrees, as on the laptop.
 - The laptop's personal instance is the fallback when the VM is down.
