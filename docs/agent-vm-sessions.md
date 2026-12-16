@@ -18,6 +18,8 @@ yet, until it moves there.
   (pandas, numpy, Pillow, matplotlib, trimesh).
 - ha-estfeed and khe-albums need a newer Python than Debian's, and no
   `python3.14` is on `PATH`: a worktree's venv is built with
-  `"$(uv python find 3.14)" -m venv .venv`.
+  `"$(uv --no-cache python find 3.14)" -m venv .venv` (the sandbox cannot
+  write uv's cache), then installed as the repo says (ha-estfeed needs
+  `--config-settings editable_mode=compat`).
 - Parallel sessions use `repos/<name>` worktrees, as on the laptop.
 - The laptop's personal instance is the fallback when the VM is down.
