@@ -83,7 +83,7 @@ repos:
   - name: khe-albums
     url: https://github.com/khelias/khe-albums.git
     check: v=.venv/Scripts; [ -d $v ] || v=.venv/bin; $v/ruff check . && $v/ruff format --check . && $v/mypy && $v/python -m pytest -q && npm run -s check
-    description: "Picks the frames for family albums from the home photo library and marks them as Apple Photos favourites"
+    description: "Picks the frames for family albums from the home photo library, marks them as Apple Photos favourites and fills the children's monthly yearbook albums"
     visibility: private
     topics: apple-photos,photo-library,photography,python
   - name: khe-workshop
