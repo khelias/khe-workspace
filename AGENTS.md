@@ -17,9 +17,11 @@ addresses and all else identifying stay there, never in a public repo.
 
 ## Who runs what
 
-The agent runs the whole loop, push and homelab commands included, where its
-session allows it, else hands it over at the end as one copy-pasteable block
-chained with `&&` in run order, cleanup included, split only for a check
+The agent runs the whole loop, pushes and homelab commands included, where its
+session allows it, and checks its tools (signed-in Chrome, `read_terminal`)
+before a handover; git and ssh run only in Bash, under the gate. What the list
+below or a refusal keeps goes over at the end, naming the rule, as one `&&`
+chain in run order, cleanup included, split only for a check
 ([estate ADR-023](https://github.com/khelias/khe-architecture/blob/main/decisions/023-agent-pushes-where-its-session-allows.md)).
 
 - On docker-vm the agent runs `docker-vm-agent <verb>` (`help` lists them),
@@ -84,8 +86,8 @@ Corrections the operator made more than once. On a repeat (memory, transcripts)
 propose, not add, a one-line entry or checkable hook that replaces or shortens
 one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 
-- **Check a fact at its source before calling it a problem**: one row, or one
-  unchecked number, never justifies undoing a decision, booking or setting.
+- **Check a fact or number at its source**, inherited ones too, before acting:
+  one unchecked row undoes nothing; say what is unverified, invent no reason.
 - **Keep effort and payoff in proportion.** Say what the existing data,
   hardware or prints give before proposing money, a weekend or a new print.
 - **Ask when people actually do the thing before optimising timing.** Pin down
@@ -93,8 +95,6 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 - **Look for the earlier work before writing a new plan**: docs, git, plans and
   transcripts usually hold a decision to continue.
 - **Prefer the current stable version**: check the newest before pinning.
-- **Do not inherit a number without checking it.** Say it is unverified; never
-  invent a justification for it.
 - **Write longer plans to a file, not into the conversation.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
