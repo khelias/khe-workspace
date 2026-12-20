@@ -58,7 +58,7 @@
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "$ARGUMENTS - If stop_hook_active is true, return {\"ok\": true}. Return {\"ok\": false, \"reason\": \"End this turn with the question card: ask the choice with AskUserQuestion, the recommended option first.\"} only if last_assistant_message ends by asking the operator to pick between two to four options, which variant to take, or whether a push or other step may go ahead, written as prose. Return {\"ok\": true} for everything else: a report, a summary, a list of findings, a handover (a /goal line, a command block for the operator to run, a Waiting note), a progress report in a running task, or a question already asked with the card.",
+            "prompt": "$ARGUMENTS - If stop_hook_active is true, return {\"ok\": true}. Return {\"ok\": false, \"reason\": \"End this turn with the question card: ask the choice with AskUserQuestion, the recommended option first.\"} only if last_assistant_message ends on a prose question (any options may be listed after it) that asks the operator to pick one of two to four options, or to say yes or no to the agent's own next step (a push, an edit, a run). Return {\"ok\": true} for everything else: a report, a handover (a /goal line, a command block, a request for the operator to do something themselves, such as run a command, send a photo or say when it is done), a statement or offer that is not a question, a progress report in a running /goal or task, or a question already asked with the card.",
             "timeout": 20
           }
         ]
