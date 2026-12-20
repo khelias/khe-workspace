@@ -86,8 +86,8 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 
 - **Check a fact at its source before calling it a problem**: one row, or one
   unchecked number, never justifies undoing a decision, booking or setting.
-- **Keep effort and payoff in proportion.** Say what the existing data or
-  hardware gives before proposing money or a weekend.
+- **Keep effort and payoff in proportion.** Say what the existing data,
+  hardware or prints give before proposing money, a weekend or a new print.
 - **Ask when people actually do the thing before optimising timing.** Pin down
   the moment that matters, not the whole window.
 - **Look for the earlier work before writing a new plan**: docs, git, plans and
