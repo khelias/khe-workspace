@@ -24,8 +24,8 @@ detail here.
    the operator or the children pick.
 3. **Get it.** Printables downloads without a login, MakerWorld with the
    operator logged in. Ask before each download, with its name, source and size.
-   The files go to the toy's project folder, so agent-vm can slice them too; one
-   over 10 MB stays out of git (khe-workshop-data `AGENTS.md` "Files"). A
+   The files go to the toy's project folder, under `source/`, so agent-vm can slice
+   them too; one over 10 MB stays out of git (khe-workshop-data `AGENTS.md` "Files"). A
    downloaded model or a remix of it never goes into khe-workshop, an artifact
    or any public build; most licences allow a private remix and forbid sharing it.
 4. **Remix.** `k2_import_3mf.py list`, then `extract` with the slot mapping
@@ -39,11 +39,12 @@ detail here.
    change, and nothing starts before their "prindi" for that file. A camera frame
    after the first layers.
 6. **Record** in the project: `project.json` (kind, state, `files` matching the
-   printer's file name, source, licence, the slice under `waiting` until it has
-   printed) and its README (designer, slots and colours, time, grams, changes,
+   printer's file name, source, licence, the slice in `slices/` and under `waiting`
+   until it has printed, then deleted) and its README (designer, slots and colours, time, grams, changes,
    result under `## Decisions`). After the print session run
    `python3 scripts/sync_prints.py` there (khe-meta `house/k2-printer.md` for
-   agent-vm), then set the state, and commit and push khe-workshop-data.
+   agent-vm), then set the state, and commit and push khe-workshop-data. On the
+   laptop, render the tile's `card.jpg` (khe-workshop `scripts/card.mjs --projects`).
 
 **Nothing fits.** Design only the missing part. Show concept pictures before
 building anything. A mechanism of our own gets a small test piece first. A
