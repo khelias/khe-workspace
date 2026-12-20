@@ -1,6 +1,6 @@
 ---
 name: apple-design
-description: ALWAYS invoke when a change to a KHE web app adds or changes motion or touch interaction - a transition or animation, a sheet, drawer or dialog opening, drag, swipe or pull, a scroll-linked effect, a 3D camera move, press and hover feedback, reduced-motion handling - and when the operator says something feels stiff, jumpy or cheap. Covers Apple-style spring motion, momentum, interruptible gestures, materials and depth, and type details (optical sizing, tracking, leading), translated for the web. For the overall look and aesthetic direction use frontend-design; for phone CSS fixes use mobile-native.
+description: ALWAYS invoke when a change to a KHE web app adds or changes motion or touch interaction - a transition or animation, a sheet, drawer or dialog opening, drag, swipe or pull, a scroll-linked effect, a 3D camera move, press and hover feedback, reduced-motion handling - and when the operator says something feels stiff, jumpy or cheap. Covers Apple-style spring motion, momentum, interruptible gestures, materials and depth, and type details (optical sizing, tracking, leading), translated for the web. For a new look on a canvas or mockup use frontend-design; for phone CSS fixes use mobile-native.
 ---
 
 <!-- From github.com/emilkowalski/skills at e8a175d, MIT licence. -->
