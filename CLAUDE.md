@@ -16,7 +16,7 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   end the turn, for an internet-facing surface (the adventure proxy, nginx,
   Cloudflare or tunnel config, GitHub Actions workflows) or the commit gate.
   Verify, fix and name dropped findings.
-- **See it working** (UI: `/run` in the browser pane); **close out** with
+- **See it working** (UI: in the browser pane); **close out** with
   `retro`; `agent-metrics` weekly; `docs-standard` for READMEs and docs.
 - **Ask with the question card** (`AskUserQuestion`, recommended option first)
   when a turn would end on the operator's choice or before open-ended work; not
@@ -33,8 +33,8 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   `curl` and REST do not; `docker-vm` needs Tailscale.
 - **Skills and agents load only from this root's `.claude/`** (`.agents/skills`
   links there for Codex), not a repo's, nor in a session started in
-  `repos/<name>`; a new skill goes here, scoped with `paths:`. Grep reaches
-  `repos/` only through `.rgignore`. A root desktop worktree has no `repos/`.
+  `repos/<name>`; a new skill goes here, unscoped (`paths:` hides it from Bash
+  reads). Grep sees `repos/` via `.rgignore`; a root desktop worktree lacks it.
 - **The browser pane reads only this root's `.claude/launch.json`**, run from
   here; serve a build with `python3 -m http.server <port> --directory <dir>`.
 - **The work account's instance** refuses any `rm`, destructive git, kubectl,

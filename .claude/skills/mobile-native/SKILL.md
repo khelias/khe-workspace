@@ -1,12 +1,6 @@
 ---
 name: mobile-native
-description: Make a web app feel native on a phone, with the CSS and meta-tag fixes for touch, viewport height, safe areas, scroll and input behaviour. Use when building or reviewing a web app or PWA for mobile, or when something works on desktop but feels wrong on a phone. For motion and gesture physics use apple-design.
-paths:
-  - "repos/khe-sites/src/**"
-  - "repos/khe-ai-adventure/src/**"
-  - "repos/khe-study/src/**"
-  - "repos/khe-trips/src/**"
-  - "repos/khe-home-assistant/house3d/**"
+description: ALWAYS invoke before editing the CSS, HTML or a component of a KHE web app, and before calling a UI change done, since the family uses these apps on iPhones and the living-room tablet (Home Assistant cards, the 3D house, khe.ee, trips, study, stories, the workshop and makett pages). Also invoke whenever something misbehaves on a phone or in WebKit - the page jumps when the keyboard opens, an input zooms in, scroll jumps or rubber-bands, viewport height, safe areas, tap delay or highlight, PWA meta tags. Gives the CSS and meta-tag fixes. For motion and gesture physics use apple-design.
 ---
 
 <!-- From github.com/emilkowalski/skills at e8a175d, MIT licence. -->

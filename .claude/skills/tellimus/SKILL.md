@@ -1,9 +1,6 @@
 ---
 name: tellimus
 description: Move one paid makett order (khe-makett) to its next stage, from payment to parcel - read the order's step log, run the next stage's script or subagent, and stop at each operator stage with exactly what is needed (the drawings download, every mail, the pictures, each "prindi", packing). Use when the operator types "tellimus", names an order number (TK-...), or asks what an order needs next.
-paths:
-  - "repos/khe-makett/**"
-  - "repos/khe-makett-*/**"
 ---
 
 # An order, one stage at a time

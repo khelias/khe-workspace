@@ -1,16 +1,6 @@
 ---
 name: docs-standard
-description: The estate's standard for a repo's README and its AGENTS.md, where its other docs live, and what GitHub shows for it - the README's sections in order, the picture, the doc layout under docs/, and the description, homepage and topics in repos/repos.yaml that docs-check.py compares. Use when writing or reviewing a README or a repo's AGENTS.md, adding, moving or linking a doc, setting up a repo's GitHub page, or fixing what docs-check.py reports.
-paths:
-  - "**/README.md"
-  - "**/docs/**"
-  - "**/AGENTS.md"
-  - "**/ROADMAP.md"
-  - "**/ARCHITECTURE.md"
-  - "**/DESIGN.md"
-  - "**/SECURITY.md"
-  - "**/LICENSE"
-  - "repos/repos.yaml"
+description: ALWAYS invoke before writing or restructuring a README, a repo's AGENTS.md or a file under docs/; before adding, moving or renaming a doc; when a change makes a README's picture or sections wrong; when setting a repo's GitHub description, homepage or topics in repos/repos.yaml; and when docs-check.py fails. Holds the estate's README section order, the picture rule, the docs/ layout and naming. Not needed for a one-line fix in an existing doc.
 ---
 
 # Docs standard

@@ -1,12 +1,6 @@
 ---
 name: apple-design
-description: Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring animations, drag/swipe/sheet interactions, momentum and interruptible transitions, translucent materials and depth, typography (optical sizing, tracking, leading), reduced-motion, or the design foundations (feedback, spatial consistency, restraint) behind Apple-style interfaces.
-paths:
-  - "repos/khe-sites/src/**"
-  - "repos/khe-ai-adventure/src/**"
-  - "repos/khe-study/src/**"
-  - "repos/khe-trips/src/**"
-  - "repos/khe-home-assistant/house3d/**"
+description: ALWAYS invoke when a change to a KHE web app adds or changes motion or touch interaction - a transition or animation, a sheet, drawer or dialog opening, drag, swipe or pull, a scroll-linked effect, a 3D camera move, press and hover feedback, reduced-motion handling - and when the operator says something feels stiff, jumpy or cheap. Covers Apple-style spring motion, momentum, interruptible gestures, materials and depth, and type details (optical sizing, tracking, leading), translated for the web. For the overall look and aesthetic direction use frontend-design; for phone CSS fixes use mobile-native.
 ---
 
 <!-- From github.com/emilkowalski/skills at e8a175d, MIT licence. -->
