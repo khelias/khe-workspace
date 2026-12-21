@@ -44,11 +44,13 @@
 #
 # Prices: USD per million tokens from
 # https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-20.
-# Runs under macOS /bin/bash 3.2 and bash 5; needs jq. Read-only.
+# Runs under macOS /bin/bash 3.2 and bash 5; needs jq and perl. Read-only.
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-command -v jq >/dev/null || { echo "plan-cost: jq is required" >&2; exit 2; }
+for tool in jq perl; do
+    command -v "$tool" >/dev/null || { echo "plan-cost: $tool is required" >&2; exit 2; }
+done
 usage() {
     echo "usage: $0 <plan file>... [--since <ISO time>] [--projects <dir>]... | --verify <session.jsonl>" >&2
     exit 2
@@ -130,7 +132,7 @@ def skills: [tool_uses | select(.name == "Skill") | .input.skill // "" | strings
   | map(select(. != null));
 # A plan is named by its path under plans/, so a file of the same name
 # elsewhere is not it.
-def word_re($n): "(^|[^A-Za-z0-9._-])plans/" + ($n | gsub("[.]"; "[.]")) + "($|[^A-Za-z0-9._-])";
+def word_re($n): "(^|[^A-Za-z0-9._-])plans/" + ($n | gsub("[.]"; "[.]")) + "($|[^A-Za-z0-9._-]|[.]($|[^A-Za-z0-9_-]))";
 def any_name($s): any($names[]; . as $n | $s | test(word_re($n)));
 def plan_write: tool_uses | select((.name == "Write" or .name == "Edit" or .name == "MultiEdit")
   and ((.input.file_path // "") | strings | . as $p | any($names[]; . as $n | $p | endswith("/plans/" + $n) or $p == "plans/" + $n)));
@@ -224,30 +226,49 @@ fi
 
 tmp="$(mktemp -d)" || exit 1
 trap 'rm -r -f -- "$tmp"' EXIT
-: > "$tmp/index"
 
 has_name() { [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]; }
 
-# Appends `main<TAB>name` to the index for every transcript holding one of
-# the names in file $1: one text pass over all of them. A subagent's file
-# stands for its session's main transcript.
-index_names() {
-    [[ -s "$1" && ${#projects[@]} -gt 0 ]] || return 0
-    LC_ALL=C grep -r -o -H -F -f "$1" --include='*.jsonl' -- "${projects[@]}" 2>/dev/null |
-        while IFS= read -r hit; do
-            p="${hit%:*}"
-            case "$p" in */subagents/*) p="${p%%/subagents/*}.jsonl" ;; esac
-            for d in "${projects[@]}"; do
-                [[ "${p%/*}" == "${d%/}" ]] && { printf '%s\t%s\n' "$p" "${hit##*:}"; break; }
-            done
-        done | sort -u >> "$tmp/index"
+# One pass over every transcript: writes `main<TAB>name<TAB>extract` to the
+# index for each .md file name in it, and to the extract of its session the
+# lines session_facts can use, tool calls and prompts naming an .md file, with
+# M (main transcript) or S (subagent) before each. A subagent's file stands
+# for its session's main transcript.
+mkdir "$tmp/x" || exit 1
+index_transcripts() {
+    : > "$tmp/index"
+    [[ ${#projects[@]} -gt 0 ]] || return 0
+    # A folder that cannot be read, or goes while find walks, is left out.
+    { find -H "${projects[@]}" -name '*.jsonl' -type f || true; } | sort | LC_ALL=C perl -e '
+        my $dir = shift; my %want = map { s{/+$}{}r => 1 } @ARGV; my (%num, $n);
+        while (my $f = <STDIN>) {
+            chomp $f;
+            (my $main = $f) =~ s{/subagents/.*}{.jsonl};
+            my ($parent) = $main =~ m{^(.*)/};
+            $parent =~ s{/+$}{};
+            next unless $want{$parent};
+            my $x = "$dir/" . ($num{$main} //= ++$n);
+            my $kind = $main eq $f ? "M" : "S"; my %seen;
+            open(my $in, "<", $f) or next;
+            open(my $out, ">>", $x) or die "plan-cost: $x: $!\n";
+            while (my $l = <$in>) {
+                next if index($l, ".md") < 0;
+                $seen{$1} = 1 while $l =~ /(?:\\[nrt])?([A-Za-z0-9._\x80-\xff-]+\.md)/g;
+                chomp $l;
+                print $out "$kind$l\n" if index($l, "\"type\":\"tool_use\"") >= 0
+                    || ($kind eq "M" && index($l, "\"type\":\"user\"") >= 0 && index($l, "\"tool_result\"") < 0);
+            }
+            close $out or die "plan-cost: $x: $!\n";
+            print "$main\t$_\t$x\n" for keys %seen;
+        }' "$tmp/x" "${projects[@]}" | sort -u > "$tmp/index"
 }
 
 # Names each plan had: its own and the ones git followed it through.
-all_names=""
 plan_names=()
 for plan in "${plans[@]}"; do
     name="${plan##*/}" names="$name"
+    [[ "$name" == *.md && -z "$(printf '%s' "$name" | LC_ALL=C tr -d 'A-Za-z0-9._\200-\377-')" ]] ||
+        { echo "plan-cost: $name is no plan file name it can look up" >&2; exit 2; }
     plan_dir="$(cd "$(dirname "$plan")" 2>/dev/null && pwd -P)"
     if [[ -n "$plan_dir" ]] && git -C "$plan_dir" rev-parse -q --git-dir >/dev/null 2>&1; then
         while IFS= read -r n; do
@@ -256,21 +277,17 @@ for plan in "${plans[@]}"; do
         done < <(git -C "$plan_dir" log --follow --name-only --format= -- "$name" 2>/dev/null)
     fi
     plan_names+=("$names")
-    all_names="$all_names$names"$'\n'
 done
-printf '%s' "$all_names" | sort -u | grep . > "$tmp/names"
-index_names "$tmp/names"
+index_transcripts || { echo "plan-cost: could not index the transcripts" >&2; exit 1; }
 
 # Prints <first epoch or ->\t<last epoch>\t<wrote 0|1>\t<renamed-from names>
-# for the session $1, given the names in $nj. Only the lines that hold a name
-# are read: every fact below needs one. A user row counts only in the main
+# for the session whose extract is $1, given the names in $nj. Only the
+# lines that hold a name are read: every fact below needs one, and a session
+# may hold none in its extract. A user row counts only in the main
 # transcript, where it is a prompt or the session's brief; in a subagent's
 # file it is the parent's instruction.
 session_facts() {
-    local files=()
-    while IFS= read -r f; do files+=("$f"); done < <(session_files "$1")
-    LC_ALL=C grep -H -F -f "$tmp/pat" -- "${files[@]}" 2>/dev/null |
-        awk -v main="$1" '{ m = (substr($0, 1, length(main) + 1) == main ":"); i = index($0, ":{"); if (i) print (m ? "M" : "S") substr($0, i + 1) }' |
+    { LC_ALL=C grep -F -f "$tmp/pat" -- "$1" || [[ $? -eq 1 ]]; } |
         jql -R -n -r "$jq_lib"'
         [inputs | {main: startswith("M"), o: (.[1:] | fromjson? | objects)} | select(.o != null)] as $rows
         | [$rows[] | .o as $row | $row | tool_uses | {ts: $row.timestamp, t: .}] as $calls
@@ -394,26 +411,24 @@ for plan in "${plans[@]}"; do
     names="${plan_names[$i]}"
     i=$((i + 1))
     # The sessions that worked on the plan, and names they renamed into one
-    # of its names, which the index is then extended with, until none is new.
+    # of its names, which are then looked up too, until none is new.
     found=""
-    for _ in 1 2 3 4; do
+    while :; do
         nj="$(printf '%s\n' "$names" | jq -R -n -c '[inputs | select(length > 0)]')"
         printf '%s\n' "$names" > "$tmp/pat"
         found="" new=""
-        while IFS= read -r f; do
-            facts="$(session_facts "$f")" && [[ -n "$facts" ]] ||
+        while IFS=$'\t' read -r f x; do
+            facts="$(session_facts "$x")" && [[ -n "$facts" ]] ||
                 { echo "plan-cost: could not read $f" >&2; exit 1; }
             IFS=$'\t' read -r first last wrote olds <<<"$facts"
             [[ "$first" == - ]] && continue
             found="$found$f"$'\t'"$last"$'\t'"$wrote"$'\n'
             IFS=',' read -r -a olda <<<"$olds"
             for n in ${olda[@]+"${olda[@]}"}; do
-                [[ -n "$n" ]] && ! has_name "$names" "$n" && { names="$names"$'\n'"$n"; new="$new$n"$'\n'; }
+                [[ -n "$n" ]] && ! has_name "$names" "$n" && { names="$names"$'\n'"$n"; new=1; }
             done
-        done < <(awk -F'\t' 'NR == FNR { want[$0] = 1; next } want[$2] { print $1 }' "$tmp/pat" "$tmp/index" | sort -u)
+        done < <(awk -F'\t' 'NR == FNR { want[$0] = 1; next } want[$2] { print $1 "\t" $3 }' "$tmp/pat" "$tmp/index" | sort -u)
         [[ -z "$new" ]] && break
-        printf '%s' "$new" > "$tmp/new"
-        index_names "$tmp/new"
     done
 
     sums="$(while IFS=$'\t' read -r f last wrote; do

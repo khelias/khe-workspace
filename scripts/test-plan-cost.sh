@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fixture test for scripts/plan-cost.sh: synthetic transcripts in a temporary
 # folder, no real session text. Every priced row is 50000 output tokens on
-# claude-opus-5-5, so each one costs exactly $1.00. Needs jq and git.
+# claude-opus-5-5, so each one costs exactly $1.00. Needs jq, perl and git.
 # Runs under macOS /bin/bash 3.2 and bash 5: bash scripts/test-plan-cost.sh
 set -u
 
@@ -182,6 +182,9 @@ expect_eq "a goal of another plan, compaction, typed /simplify, commit, check-in
     "$(bash "$here/plan-cost.sh" "$meta/plans/delta.md" --projects "$proj" 2>&1)" \
     '**Cost:** plan $3.00; work $3.00; plan review -; plan check -; simplify $2.00; code review $2.00; security review -; retro -; other -; total $10.00; sessions 2+0; unpriced 0.'
 
+# S9 only meets the plan's name in a tool's output: left out, no error.
+jq -n -c '{type: "user", timestamp: "2026-12-17T08:00:00Z", message: {content: [{type: "tool_result", tool_use_id: "x", content: "plans/alpha.md"}]}}' >"$proj/s9.jsonl"
+
 run() { bash "$here/plan-cost.sh" "$plan" --projects "$proj" "$@" 2>&1; }
 gamma() { bash "$here/plan-cost.sh" "$meta/plans/gamma.md" --projects "$proj" "$@" 2>&1; }
 expect_eq "planned without plan mode or /goal, a dated haiku over 100k" "$(gamma)" \
@@ -203,6 +206,19 @@ expect_eq "two plans in one run" "$(bash "$here/plan-cost.sh" "$plan" "$meta/pla
         '**Cost:** plan -; work $2.00; plan review -; plan check -; simplify $2.00; code review -; security review -; retro -; other -; total $4.00; sessions 0+1; unpriced 0.' \
         beta.md \
         '**Cost:** plan -; work -; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $0.00; sessions 0+0; unpriced 0.')"
+
+# A name beyond ASCII, a prompt ending in the path and a full stop, and a
+# folder that is not there.
+printf '# K\n' >"$meta/plans/küte.md"
+{
+    human "2026-12-18T08:00:00Z" "run plans/küte.md."
+    a "$(id)" "2026-12-18T08:00:01Z" "$(text work)"
+} >"$proj/s10.jsonl"
+expect_eq "a non-ASCII name, a full stop after it, a missing folder" \
+    "$(bash "$here/plan-cost.sh" "$meta/plans/küte.md" --projects "$proj" --projects "$work/none" 2>/dev/null)" \
+    '**Cost:** plan -; work $1.00; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $1.00; sessions 0+1; unpriced 0.'
+expect_eq "no project folders" "$(HOME="$work" bash "$here/plan-cost.sh" "$plan" 2>&1)" \
+    '**Cost:** plan -; work -; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $0.00; sessions 0+0; unpriced 0.'
 
 # --verify: rows before the last cost-state row, subagents by timestamp.
 v="$work/verify.jsonl"
