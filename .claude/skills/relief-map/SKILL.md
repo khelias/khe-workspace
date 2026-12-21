@@ -39,8 +39,9 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
 2. **The spec**, in the shape of the examples (`parts/relief-map/examples/*.json`):
    `spec_version: 1`, `id` (`<place>-relief` for a country or region, kebab-case),
    `title`, `notes` (the design in a sentence), `area`, `size_mm`, `layers`, `marks`,
-   `parts` and `colours`. `area.adm0_a3` is Natural Earth's code, the ISO one for most
-   countries (`AUT`, `POL`); a build stops when Natural Earth has no such country.
+   `parts` and `colours`. `area.adm0_a3` is Natural Earth's `ADM0_A3`, the ISO code for most
+   countries (`AUT`, `POL`) but not all (France `FRA`, Norway `NOR` have no ISO code
+   there); a build stops when Natural Earth has no such country.
    - **Layers** are what the map draws. A country has admin-1 `borders` on by
      default (`"none"` turns them off; a country of many small regions trips the
      `thin` probe with them), water and rivers off; a city has streets, water, rivers
@@ -74,7 +75,9 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
    preview with its time, grams, tool changes and flush. Small water in a country
    costs most of the flush: offer it off or in the frame's colour. The slice waits in
    the project's `waiting`.
-7. **Print** only on "prindi" for that file (khe-meta `house/k2-printer.md`).
+7. **Upload and print**: `k2.py upload` puts a checked file on the printer and starts
+   nothing; `k2.py print` only on "prindi" for that file (khe-meta
+   `house/k2-printer.md`).
 
 ## When the build fails
 
@@ -83,9 +86,9 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
 | `probe overlap` | two colour parts fill the same space | a library bug: report it, do not print |
 | `probe tiling` | the parts do not fill the map exactly, or one reaches outside it | the same |
 | `probe bed_margin` | the map does not fit the bed | a smaller `size_mm` |
-| `probe label_fits` | a mark or its label reaches the coast or a border | another `label_side`, a shorter label or another place |
+| `probe label_fits` | a mark or its label reaches the coast or a border, or lies off the land | another `label_side`, a shorter label or another place |
 | `probe thin` | a drawn line (border, river, street) is narrower than two nozzle lines | a larger `border_mm` or `size_mm` |
-| `probe marks` | a mark is missing from the map | its `place` is outside the area |
+| `probe marks` | the marks leave no inlay at all | a library bug: report it |
 | `label_glyphs` | the font has no letter of a label or the back text | other letters |
 | `pieces` | the base would print in several pieces | `land: "largest"`, or a rectangle `frame` |
 | `roofs` | a building's roof sits under the ground beside it | a library bug: report it |
