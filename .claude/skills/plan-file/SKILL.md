@@ -31,7 +31,10 @@ it working and Close out stay there, since they apply to every change.
   (`AGENTS.md` "Who runs what"): what changes and what the operator will
   notice, what could go wrong, how to undo it. The same TL;DR, in
   Estonian, goes beside the `/goal` line when the plan is handed over.
-  The plan's Context lists the decisions it makes, each with its ADR or
+  The plan's Context names the ready-made solutions found for what it
+  builds, which one was tried, and what it lacks that our own code fills
+  (`AGENTS.md` "Judgement"); "none found" says where it looked. Context
+  also lists the decisions the plan makes, each with its ADR or
   why it needs none. A decision needs one when it is hard to reverse,
   picks between real alternatives, and spans two or more repos or decides
   which repo owns a concern (estate ADR in `khe-architecture/decisions/`),
@@ -48,8 +51,9 @@ it working and Close out stay there, since they apply to every change.
   After writing the plan file and before handing over the `/goal` line,
   have the `plan-reviewer` agent (`.claude/agents/`, called without a
   `model` parameter, so it runs on opus) review it: what does the plan
-  get wrong or leave out that would break the goal or correctness, and
-  which decision it makes lacks its ADR step, and does the TL;DR still
+  get wrong or leave out that would break the goal or correctness,
+  which decision it makes lacks its ADR step, does it build something a
+  ready-made solution already does, and does the TL;DR still
   match the Steps? Gaps, not style. Verify
   each finding, fix the plan for the real ones, say which
   were dropped, and write `**Plan review:** <n> (<d> dropped)` under the

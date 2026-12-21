@@ -92,15 +92,15 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   hardware or prints give before proposing money, a weekend or a new print.
 - **Ask when people actually do the thing before optimising timing.** Pin down
   the moment that matters, not the whole window.
-- **Look for the earlier work before writing a new plan**: docs, git, plans and
-  transcripts usually hold a decision to continue.
+- **Look for what exists before planning or building**: our earlier work (docs,
+  git, plans, transcripts), then ready-made tools. Try the best one; our own
+  code only fills what it lacks, and the plan says what was found.
 - **Prefer the current stable version**: check the newest before pinning.
 - **Write longer plans to a file, not into the conversation.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
 - **Research before the first answer**: for advice, a tool or a setup change,
-  search the web across several current sources and the whole picture before
-  answering or changing anything; what the agent already knew gets undone.
+  search several current web sources before answering or changing anything.
 - **Write short from the first draft.** Each user-facing string makes one point;
   an explanation beside the thing it explains is cut.
 - **Show a layout change as phone and tablet pictures before it goes live**,
