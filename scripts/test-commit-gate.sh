@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Tests the commit gate's plan rule (.claude/hooks/commit-gate.sh): a commit
+# that may add more than 200 code lines needs a reviewed plan named in the
+# session. Fixture repos in a temporary workspace, synthetic transcripts.
+#   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
+# The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
+# copied from beside it, so a copy under test needs them there too.
+# Runs under macOS /bin/bash 3.2 and bash 5.
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+hook="${1:-$root/.claude/hooks/commit-gate.sh}"
+hook_dir="$(cd "$(dirname "$hook")" && pwd -P)"
+tmp="$(mktemp -d)"
+trap 'rm -r -f -- "$tmp"' EXIT
+
+ws="$tmp/ws"
+mkdir -p "$ws/.claude/hooks" "$ws/repos/khe-meta/plans"
+cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
+for f in hook-bypass.awk nvm-default.sh pii-rules.toml; do
+    cp "$hook_dir/$f" "$ws/.claude/hooks/$f"
+done
+gate="$ws/.claude/hooks/commit-gate.sh"
+
+git -C "$ws" init -q -b main
+printf 'ws\n' > "$ws/README.md"
+git -C "$ws" add README.md && git -C "$ws" -c user.name=T -c user.email=t@example.com commit -q -m init
+
+printf '# Good\n\n**Status:** approved\n**Plan review:** 4 (0 dropped)\n' > "$ws/repos/khe-meta/plans/good.md"
+printf '# Pending\n\n**Status:** planned\n**Plan review:** pending\n' > "$ws/repos/khe-meta/plans/pending.md"
+printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/outside.md"
+
+{
+    echo "repos:"
+    echo "  - name: khe-meta"
+    echo "    private: true"
+    for i in $(seq 1 30); do
+        echo "  - name: r$i"
+        echo "    url: https://example.invalid/r$i.git"
+        echo "    private: true"
+        echo "    check: true"
+    done
+    echo "  - name: records"
+    echo "    url: https://example.invalid/records.git"
+    echo "    private: true"
+    echo "    plan_gate: false"
+    echo "    check: true"
+} > "$ws/repos/repos.yaml"
+
+next=0
+# Sets r to a fresh repo, with a 400-line code file committed in it.
+repo() {
+    local dir
+    next=$((next + 1))
+    dir="$ws/repos/${1:-r$next}"
+    mkdir -p "$dir"
+    git -C "$dir" init -q -b main
+    git -C "$dir" config user.name Test
+    git -C "$dir" config user.email test@example.com
+    seq 1 400 | sed 's/^/echo /' > "$dir/base.sh"
+    git -C "$dir" add base.sh && git -C "$dir" commit -q -m init >/dev/null
+    r="$dir"
+}
+lines() { seq 1 "$1" | sed 's/^/x = /'; }
+
+review='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"r","name":"Skill","input":{"skill":"code-review"}}]}}'
+read_row() { jq -n -c --arg p "$1" '{type: "assistant", message: {content: [{type: "tool_use", id: "x", name: "Read", input: {file_path: $p}}]}}'; }
+text_row() { jq -n -c --arg t "$1" '{type: "assistant", message: {content: [{type: "text", text: $t}]}}'; }
+# transcript <name> <rows...>
+transcript() { local f="$tmp/$1.jsonl"; shift; printf '%s\n' "$@" > "$f"; printf '%s' "$f"; }
+
+fails=0
+# check <name> <want exit> <repo> <command> <transcript> [<substring of output>]
+check() {
+    local out rc
+    out="$(jq -n --arg c "$4" --arg cwd "$3" --arg t "$5" '{tool_input: {command: $c}, cwd: $cwd, transcript_path: $t}' |
+        CLAUDE_PROJECT_DIR="$ws" /bin/bash "$gate" 2>&1)"
+    rc=$?
+    if [[ "$rc" != "$2" ]]; then
+        printf 'FAIL %s: exit %s, want %s (%s)\n' "$1" "$rc" "$2" "$out"
+        fails=$((fails + 1))
+    elif [[ -n "${6:-}" && "$out" != *"$6"* ]]; then
+        printf 'FAIL %s: output missing %s (%s)\n' "$1" "$6" "$out"
+        fails=$((fails + 1))
+    else
+        printf 'ok   %s\n' "$1"
+    fi
+}
+
+reviewed="$(transcript reviewed "$review")"
+with_plan="$(transcript with-plan "$review" "$(read_row /w/repos/khe-meta/plans/good.md)")"
+
+repo; lines 200 > "$r/a.py"; git -C "$r" add a.py
+check "200 lines pass without a plan" 0 "$r" "git commit -m x" "$reviewed"
+repo; lines 201 > "$r/a.py"; git -C "$r" add a.py
+check "201 lines are blocked" 2 "$r" "git commit -m x" "$reviewed" "may add 201 code lines"
+repo; lines 20 > "$r/a.py"; git -C "$r" add a.py; lines 300 >> "$r/a.py"
+check "20 staged lines beside 300 unstaged ones are blocked" 2 "$r" "git commit -m x" "$reviewed" "may add 320"
+repo; sed -n 1,50p "$r/base.sh" > "$r/b" && mv "$r/b" "$r/base.sh"; git -C "$r" add base.sh
+check "350 deleted lines pass" 0 "$r" "git commit -m x" "$reviewed"
+repo records; lines 300 > "$r/a.py"; git -C "$r" add a.py
+check "a plan_gate: false repo passes" 0 "$r" "git commit -m x" "$reviewed"
+
+repo; lines 300 > "$r/a.py"; git -C "$r" add a.py
+check "a reviewed plan named in a Read call passes" 0 "$r" "git commit -m x" "$with_plan"
+sub="$(transcript sub "$review")"
+mkdir -p "${sub%.jsonl}/subagents"
+read_row repos/khe-meta/plans/good.md > "${sub%.jsonl}/subagents/agent-a1.jsonl"
+check "a reviewed plan named only in a subagent passes" 0 "$r" "git commit -m x" "$sub"
+check "a plan with Plan review pending is blocked" 2 "$r" "git commit -m x" \
+    "$(transcript pending "$review" "$(read_row /w/repos/khe-meta/plans/pending.md)")" "no tool call in this session named"
+check "a plan named only in message text is blocked" 2 "$r" "git commit -m x" \
+    "$(transcript text "$review" "$(text_row 'see repos/khe-meta/plans/good.md')")"
+check "a name with /.. reads nothing outside the plans folder" 2 "$r" "git commit -m x" \
+    "$(transcript dotdot "$review" "$(read_row /w/repos/khe-meta/plans/../outside.md)")"
+check "a missing transcript blocks with the skip hint" 2 "$r" 'KHE_REVIEW_SKIP="x" git commit -m x' \
+    "$tmp/none.jsonl" 'KHE_PLAN_SKIP="<reason>"'
+check "an unparsable transcript blocks with the skip hint" 2 "$r" 'KHE_REVIEW_SKIP="x" git commit -m x' \
+    "$(transcript garbage 'not json')" "could not be read"
+
+check "KHE_PLAN_SKIP passes with its reason shown" 0 "$r" 'KHE_PLAN_SKIP="generated fixtures" git commit -m x' \
+    "$reviewed" '"systemMessage": "commit-gate: KHE_PLAN_SKIP (generated fixtures)'
+check "an empty KHE_PLAN_SKIP does not skip" 2 "$r" 'KHE_PLAN_SKIP="" git commit -m x' "$reviewed"
+check "KHE_PLAN_SKIP inside -m does not skip" 2 "$r" 'git commit -m "KHE_PLAN_SKIP=x git commit"' "$reviewed"
+check "all three skips together pass" 0 "$r" \
+    'KHE_REVIEW_SKIP="a b" KHE_PR_SKIP=c KHE_PLAN_SKIP="d e" git commit -m x' "$tmp/none.jsonl" 'KHE_PLAN_SKIP (d e)'
+
+repo; seq 1 5000 > "$r/package-lock.json"; git -C "$r" add package-lock.json
+seq 1 900 > "$r/Cargo.lock"; git -C "$r" add Cargo.lock
+check "5000 lock-file lines pass" 0 "$r" "git commit -m x" "$reviewed"
+repo; lines 900 > "$r/notes.md"; git -C "$r" add notes.md
+check "a large md change passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; lines 900 > "$r/notes.md"; git -C "$r" add notes.md && git -C "$r" commit -q -m notes
+git -C "$r" mv notes.md renamed.md; printf 'one more\n' >> "$r/renamed.md"; git -C "$r" add renamed.md
+check "a large md file renamed passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; git -C "$r" mv base.sh moved.sh
+check "a code file renamed unchanged passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; lines 250 > "$r/new.py"
+check "a large untracked code file counts" 2 "$r" "git commit -m x" "$reviewed" "may add 250"
+repo; lines 300 > "$r/notes.md"$'\t'"impl.py"
+check "a tab in a file name cannot hide its lines" 2 "$r" "git commit -m x" "$reviewed" "may add 300"
+repo; lines 300 > "$r/notes.md"$'\n'"impl.py"
+check "a newline in a file name cannot hide its lines" 2 "$r" "git commit -m x" "$reviewed" "may add 300"
+repo; lines 300 > "$r/a.py"; git -C "$r" add a.py
+msg_cmd='git commit -m "follows repos/khe-meta/plans/good.md"'
+check "a plan named only in this commit's own command is blocked" 2 "$r" "$msg_cmd" \
+    "$(transcript own-cmd "$review" "$(jq -n -c --arg c "$msg_cmd" '{type: "assistant", message: {content: [{type: "tool_use", id: "c", name: "Bash", input: {command: $c}}]}}')")"
+repo; head -c 200000 /dev/urandom > "$r/blob.bin"; git -C "$r" add blob.bin
+check "a binary file counts nothing" 0 "$r" "git commit -m x" "$reviewed"
+repo; lines 300 > "$r/a.py"; git -C "$r" add a.py
+check "the review rule still blocks first" 2 "$r" "git commit -m x" "$(transcript none-reviewed "$(read_row /w/repos/khe-meta/plans/good.md)")" \
+    "no review ran in this session"
+check "a plan named in an Antigravity tool_calls argument passes" 0 "$r" "git commit -m x" \
+    "$(transcript antigravity "$review" '{"tool_calls":[{"name":"view_file","args":{"AbsolutePath":"\"/w/repos/khe-meta/plans/good.md\""}}]}')"
+
+[[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
+echo "all passed"

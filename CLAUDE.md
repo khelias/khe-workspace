@@ -7,9 +7,9 @@
 Call review agents (opus, no Edit/Write) without `model`. Run the workspace's
 skills unasked at default effort; no `/effort ultracode` or workflows unasked.
 
-- **Plan** a non-trivial change in plan mode (`EnterPlanMode`) with the
-  `plan-file` skill, reviewed by the `plan-reviewer` agent; **execute** it
-  through its `/goal` line, **checked against the plan** by `plan-checker`.
+- **Plan** a non-trivial change in plan mode with the `plan-file` skill,
+  reviewed by `plan-reviewer` (the gate wants one for a large commit);
+  **execute** its `/goal` line, **checked against the plan** by `plan-checker`.
 - **Review** every code change (not docs-only) before committing: `/simplify`,
   then `/code-review` medium (`high` if risky or public; via `code-reviewer` off
   opus); add `/security-review` via `security-reviewer`, whose report does not

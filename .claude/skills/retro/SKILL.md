@@ -44,6 +44,15 @@ Skip when the task had no plan.
   agent pushed itself (estate ADR-023), they are `operator -` and `push
   unchanged`; only a push handed over stays `pending` until the operator
   says, and then the line is updated in its own khe-meta commit.
+- Right under the Caught line goes the Cost line: the output of `bash
+  scripts/plan-cost.sh <plan file> --since <time>`, run from the root on
+  the machine of the run after the task's commits (unsandboxed, it reads
+  `~/.claude*/projects`), where `<time>` is the commit time (`git log -1
+  --format=%cI -S'**Cost:**' -- <plan file>` in khe-meta) of the plan's
+  previous Cost line; leave `--since` out on a first run. Each Cost line is
+  one run's, in API-equivalent dollars; the retro's own bucket stops where
+  the script runs, so it is partial, and a bucket a session on the other
+  machine filled reads `-`.
 - After it, at most about ten lines of prose: what differs from the plan
   and why, what was left out and where it went, review findings that were
   dropped, what was verified only partly. A plan that ran as written says

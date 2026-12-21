@@ -63,7 +63,26 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    empty value or a mention inside a message does not. No readable
    transcript blocks a code commit. Another session's dirty files in the
    same tree count too: work in a worktree.
-3. **`pr: true` repos stay off `main`.** In a repo that `repos/repos.yaml`
+3. **A reviewed plan before a large commit.** A code commit that may add
+   more than 200 code lines (staged and unstaged against `HEAD`, a rename
+   read at its new path, plus untracked code files; deleted lines, lock
+   files `package-lock.json`, `pnpm-lock.yaml` and `*.lock`, and binaries
+   count nothing) needs a reviewed plan used in the session: a structured
+   tool call, in the transcript or a subagent's, that names
+   `plans/<name>.md` (a Claude Code `tool_use` input, an Antigravity
+   `tool_calls` argument), whose file in `repos/khe-meta/plans/` of the
+   root or the main checkout has a `**Plan review:** <number>` line. It is
+   checked after the review and before the personal-data scan, and the
+   transcript is read only over the line; none readable blocks.
+   `KHE_PLAN_SKIP="<reason>" git commit ...` skips only this rule and is
+   shown to the operator like the PR skip (in Antigravity a `force_ask`);
+   it may stand beside the other skips. A repo marked `plan_gate: false`
+   in `repos/repos.yaml` is not sized: khe-workshop-data, whose large
+   commits are print records. Three limits: another session's dirty files
+   count (the answer is a worktree); one commit is counted, so a large
+   change in small commits passes; and the evidence shows a reviewed plan
+   was used in the session, not that it is this change's plan.
+4. **`pr: true` repos stay off `main`.** In a repo that `repos/repos.yaml`
    marks `pr: true` (estate ADR-023) it refuses a commit on `main`, the
    remote's default branch or a detached HEAD. It runs before the command,
    so `git switch -c x && git commit` in one call is checked against the old
@@ -72,7 +91,7 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    emergency; the gate passes the reason to the harness, which shows it to
    the operator in its own way (Claude Code as a message, Antigravity as a
    `force_ask`). It may stand beside `KHE_REVIEW_SKIP` in either order.
-4. **Personal data.** In every repo, the root included, unless
+5. **Personal data.** In every repo, the root included, unless
    `repos/repos.yaml` marks it `private: true`, the gate scans the lines the
    commit adds (staged, unstaged, untracked) and the message against the
    gitleaks patterns in `pii-rules.toml` (MAC, isikukood, phone, Estonian

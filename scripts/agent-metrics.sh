@@ -14,10 +14,13 @@
 #     the merge commit that brought it, within 14 days, over plans pushed;
 #     time to restore is the revert's first run minus the reverted one's;
 #   - possible rework, not in the rate: later fix commits within 14 days
-#     that touch the plan's files.
+#     that touch the plan's files;
+#   - cost, from the **Cost:** lines the retro copies from scripts/plan-cost.sh
+#     under the Caught line, one per run: each bucket's sum and share, the
+#     median total per plan, the lines with `plan -` and the unpriced rows.
 # --json prints the counts alone as one JSON object, the snapshot that
 # khe-architecture's metrics/agent-loop.json holds (estate ADR-044): no plan
-# names, shas or paths.
+# names, shas or paths, and no cost (estate ADR-044 lists its keys).
 # Shas come from the plan's **Status:** line as `<repo> \`<sha>\`` pairs.
 # Read-only. Run it outside the sandbox: it calls gh and reads remote refs,
 # which sandboxed git may not see. Fetch the repos first for current numbers.
@@ -353,6 +356,36 @@ sort -u "$tmp/reverts"
 echo
 echo "Possible rework (fix commits within 14 days on the plan's files, not in the rate)"
 if [[ -s "$tmp/rework" ]]; then sort -u "$tmp/rework"; else echo "  none"; fi
+echo
+echo "Cost (API-equivalent USD, from the Cost lines)"
+cost_lines=()
+while IFS=$'\t' read -r name _; do
+    while IFS= read -r l; do cost_lines+=("$name"$'\t'"$l"); done < <(grep '^\*\*Cost:\*\*' "$plans/$name")
+done < "$tmp/plans"
+if [[ ${#cost_lines[@]} -eq 0 ]]; then
+    echo "  none"
+else
+    printf '%s\n' "${cost_lines[@]}" | jq -R -n -r '
+        [inputs | split("\t") | {plan: .[0], line: .[1]}
+           | .kv = [.line | sub("^\\*\\*Cost:\\*\\* *"; "") | sub("\\.$"; "") | split("; ")[]
+                    | capture("^(?<k>[a-z ]+) (?<v>[^ ]+)$")]
+           | .v = (.kv | map({key: .k, value: .v}) | from_entries)] as $runs
+        # The buckets are what plan-cost.sh writes, in its order.
+        | ([$runs[].kv[].k] | reduce .[] as $k ([]; if index([$k]) then . else . + [$k] end)
+           | map(select(. != "total" and . != "sessions" and . != "unpriced"))) as $b
+        | def usd: if . == "-" or . == null then 0 else ltrimstr("$") | tonumber end;
+        def money: "$" + (. * 100 | round | tostring | if length < 3 then ("00" + .)[-3:] else . end
+            | .[:-2] + "." + .[-2:]);
+        ([$runs[] | .v.total | usd] | add) as $total
+        | ($b[] as $k | ([$runs[] | .v[$k] | usd] | add) as $sum
+           | "  \($k | . + (" " * (16 - length)))\($sum | money)  \(if $total > 0 then ($sum / $total * 100 | round) else 0 end)%"),
+          "  total           \($total | money) over \($runs | length) runs of \($runs | map(.plan) | unique | length) plans",
+          ([$runs | group_by(.plan)[] | map(.v.total | usd) | add] | sort | length as $n
+           | "  median per plan \(if $n == 0 then 0 elif $n % 2 == 1 then .[($n - 1) / 2]
+               else (.[$n / 2 - 1] + .[$n / 2]) / 2 end | money)"),
+          "  runs with plan - \([$runs[] | select(.v.plan == "-")] | length)",
+          "  unpriced rows    \([$runs[] | .v.unpriced // "0" | tonumber] | add)"'
+fi
 if [[ -s "$tmp/notes" ]]; then
     echo
     echo "Notes"

@@ -1,7 +1,8 @@
 #!/bin/bash
-# Fixture test for `scripts/agent-metrics.sh --json`: three plans with Caught
-# lines and no shas in a temporary folder, so neither git history nor GitHub
-# is read. Needs jq, and gh on PATH (the script checks for it).
+# Fixture test for `scripts/agent-metrics.sh`: three plans with Caught lines
+# and no shas in a temporary folder, so neither git history nor GitHub is
+# read; two carry Cost lines, one of them for two runs, which the plain
+# report sums and --json leaves out. Needs jq, and gh on PATH (the script checks for it).
 set -u
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,9 +22,13 @@ plans="$work/fixture-plans"
 mkdir "$plans"
 printf '%s\n' '# Fixture alpha' '' '**Status:** done' \
     '**Caught:** plan review 6 (1 dropped); plan check -; code review 3 (2 dropped); security review -; operator 1; push unchanged.' \
+    '**Cost:** plan $1.00; work $4.00; plan review $0.50; plan check -; simplify -; code review $0.50; security review -; retro -; other -; total $6.00; sessions 1+0; unpriced 1.' \
+    '' 'A second run.' \
+    '**Cost:** plan -; work $2.00; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $2.00; sessions 0+1; unpriced 0.' \
     >"$plans/fixture-alpha.md"
 printf '%s\n' '# Fixture beta' '' '**Status:** done' \
     '**Caught:** plan review 4 (0 dropped); plan check 2; code review 5; security review 1 (1 dropped); operator -; push changed.' \
+    '**Cost:** plan $2.00; work $10.00; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $12.00; sessions 1+0; unpriced 0.' \
     >"$plans/fixture-beta.md"
 printf '%s\n' '# Fixture gamma' '' '**Status:** running' \
     '**Caught:** plan review 3; plan check pending; code review pending; security review pending; operator pending; push pending.' \
@@ -56,6 +61,27 @@ expect_eq "plan to push with no count" "$(q '.planToPush')" '{"count":0,"medianM
 for name in fixture-alpha fixture-beta fixture-gamma fixture-plans; do
     if [[ "$out" == *"$name"* ]]; then fail "no $name in the output" "$out"; else pass "no $name in the output"; fi
 done
+
+expect_eq "no cost in --json" "$(q '[paths | map(tostring) | join(".")] | map(select(test("(?i)cost|usd"))) | length')" 0
+
+report="$(bash "$here/agent-metrics.sh" --plans "$plans")"
+expect_eq "plain report exits 0" "$?" 0
+cost="$(sed -n '/^Cost (API-equivalent USD/,/^$/p' <<<"$report")"
+expected="$(printf '%s\n' 'Cost (API-equivalent USD, from the Cost lines)' \
+    '  plan            $3.00  15%' \
+    '  work            $16.00  80%' \
+    '  plan review     $0.50  3%' \
+    '  plan check      $0.00  0%' \
+    '  simplify        $0.00  0%' \
+    '  code review     $0.50  3%' \
+    '  security review $0.00  0%' \
+    '  retro           $0.00  0%' \
+    '  other           $0.00  0%' \
+    '  total           $20.00 over 3 runs of 2 plans' \
+    '  median per plan $10.00' \
+    '  runs with plan - 1' \
+    '  unpriced rows    1')"
+expect_eq "cost section" "$cost" "$expected"
 
 [[ "$failures" -eq 0 ]] || { echo "$failures failed"; exit 1; }
 echo "all passed"

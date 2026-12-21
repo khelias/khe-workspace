@@ -9,6 +9,8 @@
 # checks pass (estate ADR-023): the gate refuses commits on the default branch
 # and pushes that move it.
 # release_tag: a glob; the gate refuses a push of a tag matching it (a release).
+# plan_gate: false exempts a repo from the gate's plan rule (docs/commit-gate.md):
+# khe-workshop-data, whose large commits are print records, not designed changes.
 # description: (quoted), homepage:, topics: (comma-separated) and visibility:
 # are what GitHub shows for the repo; scripts/docs-check.py --meta compares
 # them. visibility: private does not imply private: true, which only the
@@ -97,6 +99,7 @@ repos:
     url: https://github.com/khelias/khe-workshop-data.git
     private: true
     check: python3 scripts/check.py
+    plan_gate: false
     description: "The household's 3D-printing record: every project with its state, the printer's job history and the private side of Töökoda"
     visibility: private
     topics: 3d-printing,data,printing-history

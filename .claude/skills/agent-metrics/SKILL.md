@@ -30,5 +30,12 @@ push.
    its own, and push after the `@{u}..` check in the root `AGENTS.md`. When
    it fails, restore the file as in step 3 and report the check's line.
 
-The closing message says whether a count changed and what was pushed, and
-names the review skip and its reason, as `AGENTS.md` "Workspace hooks" asks.
+5. Whichever way steps 1 to 4 end, run `bash scripts/agent-metrics.sh
+   --since 2026-10-22` (no `--json`, same sandbox rule, in the background,
+   alongside step 2) and keep its "Cost" section: the
+   plans' `**Cost:**` lines summed per bucket, which stay out of the
+   published snapshot.
+
+The closing message says whether a count changed and what was pushed,
+quotes the Cost section, and names the review skip and its reason, as
+`AGENTS.md` "Workspace hooks" asks.

@@ -190,6 +190,28 @@ check_raw "Antigravity code-reviewer subagent counts as review" allow "$(transcr
 check_raw "code-reviewer only in text or other tools does not count" deny \
     "$(transcript_payload 'git commit -m test' "$unreviewed")" "code-reviewer subagent in Antigravity"
 
+# 6b. Antigravity plan evidence: over 200 added code lines need a reviewed
+# plan named in a structured tool call, whose arguments are JSON-quoted.
+mkdir -p "$ws/repos/khe-meta/plans"
+printf '# Plan\n\n**Plan review:** 2 (0 dropped)\n' > "$ws/repos/khe-meta/plans/good-plan.md"
+seq 1 250 | sed 's/^/echo /' > "$ws/repos/priv-repo/big.sh"
+planned="$tmp/planned.jsonl"
+unplanned="$tmp/unplanned.jsonl"
+{
+    sed -n 2p "$reviewed"
+    printf '%s\n' '{"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","step_index":2,"model":"gemini","tool_calls":[{"name":"view_file","args":{"AbsolutePath":"\"/w/repos/khe-meta/plans/good-plan.md\""}}]}'
+} > "$planned"
+{
+    sed -n 2p "$reviewed"
+    printf '%s\n' '{"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","step_index":2,"model":"gemini","content":"following repos/khe-meta/plans/good-plan.md"}'
+} > "$unplanned"
+check_raw "Antigravity plan in a quoted tool argument counts" allow "$(transcript_payload 'git commit -m test' "$planned")"
+check_raw "Antigravity plan only in text does not count" deny \
+    "$(transcript_payload 'git commit -m test' "$unplanned")" "Plan review"
+check_raw "Antigravity KHE_PLAN_SKIP asks the operator" force_ask \
+    "$(transcript_payload 'KHE_PLAN_SKIP="generated" git commit -m test' "$unplanned")" "KHE_PLAN_SKIP (generated)"
+rm -f -- "$ws/repos/priv-repo/big.sh"
+
 # 7. Claude Code payloads straight to commit-gate.sh
 # gate_cmd <name> <exit> <command> [<gate script>] [<substring>] [<cwd>]
 gate_cmd() {

@@ -17,8 +17,8 @@ alongside this file.
   "Workspace hooks" and [docs/commit-gate.md](docs/commit-gate.md) applies here too. Two differences from Claude Code: the adapter denies
   when `jq`, the payload or the gate is missing and on any non-zero gate exit, but
   `.agents/hooks.json` has no `onFailure`, so what an adapter crash or its timeout does is
-  Antigravity's default, unverified; and the gate's `KHE_PR_SKIP` message becomes a
-  `force_ask`, so the skip asks for your approval.
+  Antigravity's default, unverified; and the gate's `KHE_PR_SKIP` and `KHE_PLAN_SKIP`
+  messages become a `force_ask`, so either skip asks for your approval.
 - **Code review before a code commit.** Before committing code, invoke the
   `code-reviewer` subagent (`.agents/agents/code-reviewer.md`) over the diff, verify and
   fix confirmed findings, then commit. The gate reads that `invoke_subagent` call from

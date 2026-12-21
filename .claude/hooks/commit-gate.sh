@@ -10,7 +10,12 @@
 # workspace. The review is a `Skill` call to code-review in a Claude Code
 # transcript, or an `invoke_subagent` of code-reviewer in an Antigravity one
 # (.agents/hooks/commit-gate-adapter.sh calls this script); prefixing the
-# commit with KHE_REVIEW_SKIP="<reason>" skips only that check. Any call that
+# commit with KHE_REVIEW_SKIP="<reason>" skips only that check. A code commit
+# that may add more than 200 code lines (lock files left out) also needs a
+# reviewed plan in the session: a tool call naming plans/<name>.md whose file
+# in repos/khe-meta has a **Plan review:** count; KHE_PLAN_SKIP="<reason>"
+# skips only that rule, and a repo marked `plan_gate: false` is not sized.
+# Any call that
 # skips git hooks (--no-verify or -n on commit, --no-verify on push, a
 # core.hooksPath override) is refused first, by hook-bypass.awk beside this
 # script, which lists the forms it reads; a git commit or push it finds that
@@ -421,7 +426,7 @@ walk "$commit_re"
 # variable cannot trigger it. An empty value, which $scan reads with its
 # quotes dropped, does not skip. A skip covers every
 # repo the call commits in.
-review_skip= pr_skip=
+review_skip= pr_skip= plan_skip=
 skip_re="(^|[;&|(])[[:space:]]*((KHE_[A-Z]+_SKIP=[^[:space:];&|]*[[:space:]]+)+)([^[:space:];&|]*/)?${git_core}commit([[:space:]]|;|\$)"
 skip_set() {
     [[ "$1" =~ (^|[[:space:]])$2=([^[:space:]]+) ]] &&
@@ -432,45 +437,78 @@ while [[ "$rest" =~ $skip_re ]]; do
     m="${BASH_REMATCH[0]}" vars="${BASH_REMATCH[2]}"
     skip_set "$vars" KHE_REVIEW_SKIP && review_skip=1
     skip_set "$vars" KHE_PR_SKIP && pr_skip=1
+    skip_set "$vars" KHE_PLAN_SKIP && plan_skip=1
     rest="${rest#*"$m"}"
 done
 # The reason is read from $cmd, where its quotes are intact, but only as a
 # command prefix; whether the skip applies was decided on $scan above.
-pr_reason=
-reason_re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=[^[:space:];&|]+[[:space:]]+)*KHE_PR_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
-[[ -n "$pr_skip" && "$cmd" =~ $reason_re ]] && pr_reason="$(unquote "${BASH_REMATCH[3]}")"
-pr_skipped=()
+reason_of() {
+    local re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)[[:space:]]+)*$1=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
+    [[ "$cmd" =~ $re ]] && unquote "${BASH_REMATCH[4]}"
+}
+pr_reason= plan_reason=
+[[ -n "$pr_skip" ]] && pr_reason="$(reason_of KHE_PR_SKIP)"
+[[ -n "$plan_skip" ]] && plan_reason="$(reason_of KHE_PLAN_SKIP)"
+pr_skipped=() plan_skipped=()
 transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
-review=
-
-# Prints yes or no for a review in the main transcript and its subagents'
-# files, or nothing when no line parses: a code-review Skill call in Claude
-# Code, an invoke_subagent of code-reviewer in Antigravity, whose TypeName is
-# JSON-encoded with its quotes. Only structured tool calls count, never text.
-# Lines are parsed one by one because the last one may still be half written,
-# and streamed with an early stop because a transcript can run to tens of
-# megabytes.
-review_state() {
-    local f files
-    [[ -n "$transcript" && -f "$transcript" ]] || return 0
-    files=("$transcript")
+review= plan=
+# The main transcript and its subagents' files, when the main one exists.
+transcript_files=()
+if [[ -n "$transcript" && -f "$transcript" ]]; then
+    transcript_files=("$transcript")
     for f in "${transcript%.jsonl}"/subagents/*.jsonl; do
-        [[ -f "$f" ]] && files+=("$f")
+        [[ -f "$f" ]] && transcript_files+=("$f")
     done
-    jq -R -n -r '
-        def review: (.type == "assistant" and
-            any(.message | objects | .content | arrays | .[] | objects;
-                .type == "tool_use" and .name == "Skill" and
-                (.input | objects | .skill | strings | test("(^|:)code-review$"))))
-            or any(.tool_calls | arrays | .[] | objects;
-                .name == "invoke_subagent" and
-                (.args | objects | .TypeName | strings | test("^\"?code-reviewer\"?$")));
+fi
+
+# Prints yes or no for a structured tool call in the transcript files that
+# matches the jq filter $1 (given $2 as $want), or nothing when no line
+# parses. Lines are parsed one by one because the last one may still be half
+# written, and streamed with an early stop because a transcript can run to
+# tens of megabytes. Only structured tool calls count, never text.
+transcript_has() {
+    [[ ${#transcript_files[@]} -gt 0 ]] || return 0
+    jq -R -n -r --argjson want "$2" --arg cmd "$cmd" "def hit: $1;"'
         label $out | foreach ((inputs | fromjson? | objects), "EOF") as $o ("none";
             if $o == "EOF" then . else "no" end;
             if $o == "EOF" then select(. != "none")
-            elif ($o | review) then ("yes", break $out)
-            else empty end)' "${files[@]}" 2>/dev/null
+            elif ($o | hit) then ("yes", break $out)
+            else empty end)' "${transcript_files[@]}" 2>/dev/null
 }
+
+# The review: a code-review Skill call in Claude Code, an invoke_subagent of
+# code-reviewer in Antigravity, whose TypeName is JSON-encoded with its quotes.
+review_state() {
+    transcript_has '(.type == "assistant" and
+        any(.message | objects | .content | arrays | .[] | objects;
+            .type == "tool_use" and .name == "Skill" and
+            (.input | objects | .skill | strings | test("(^|:)code-review$"))))
+        or any(.tool_calls | arrays | .[] | objects;
+            .name == "invoke_subagent" and
+            (.args | objects | .TypeName | strings | test("^\"?code-reviewer\"?$")))' null
+}
+
+# A reviewed plan: a tool call naming plans/<name>.md, in a Claude Code
+# tool_use input or an Antigravity tool_calls argument (JSON-quoted), where
+# <name>.md has a Plan review count in khe-meta, this root's or the main
+# checkout's. Names hold no slash, so only the plans folder is read.
+plan_state() {
+    local rc reviewed d
+    rc="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+    reviewed="$(for d in "$root/repos/khe-meta/plans" ${rc:+"${rc%/.git}/repos/khe-meta/plans"}; do
+        [[ -d "$d" ]] && grep -l '^\*\*Plan review:\*\* [0-9]' "$d"/*.md 2>/dev/null
+    done | sed 's#.*/##' | jq -R -n -c '[inputs] | map({key: ., value: true}) | from_entries')"
+    [[ -n "$reviewed" ]] || reviewed='{}'
+    transcript_has 'any(((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
+                         | select(.type == "tool_use" and .input.command != $cmd) | .input),
+                        (.tool_calls | arrays | .[] | objects | .args))
+                       | .. | strings
+                       | scan("(?:^|[^A-Za-z0-9._-])plans/([A-Za-z0-9_-][A-Za-z0-9._-]*[.]md)(?![A-Za-z0-9._-])")[0];
+                   $want[.] == true)' "$reviewed"
+}
+
+# Files that are not code to the review and plan rules: docs and images.
+doc_ext='^(md|txt|pdf|png|jpg|jpeg|gif|webp|svg)$'
 
 tmp_root="$(mktemp -d)" && [[ -d "$tmp_root" ]] || fail "no temporary directory for the personal-data scan"
 trap 'rm -r -f -- "$tmp_root"' EXIT
@@ -530,10 +568,10 @@ gate() {
 
     # A file name holding a newline is split here; its last part still carries
     # the real extension, so the split can only add code, never hide it.
-    code="$(cat "$tmp/renamed.names" "$tmp/unstaged.names" "$tmp/untracked.names" | tr '\0' '\n' | awk '
+    code="$(cat "$tmp/renamed.names" "$tmp/unstaged.names" "$tmp/untracked.names" | tr '\0' '\n' | awk -v docs="$doc_ext" '
         NF == 0 { next }
         { b = $0; sub(/.*\//, "", b); e = ""; if (b ~ /.\./) { e = tolower(b); sub(/.*\./, "", e) } }
-        e ~ /^(md|txt|pdf|png|jpg|jpeg|gif|webp|svg)$/ { next }
+        e ~ docs { next }
         !seen[$0]++ { n++; if (n <= 5) list = list (n > 1 ? ", " : "") $0 }
         END { if (n > 5) list = list ", and " (n - 5) " more"; printf "%s", list }')"
     if [[ -n "$code" && -z "$review_skip" ]]; then
@@ -544,6 +582,45 @@ gate() {
             fail "$label commit includes code ($code) and the session transcript '${transcript:-none given}' could not be read to find a review, so a review cannot be seen either; $skip_hint, naming the unreadable transcript"
         [[ "$review" == yes ]] ||
             fail "$label commit includes code ($code) and no review ran in this session. Run /code-review in Claude Code, or the code-reviewer subagent in Antigravity, fix confirmed findings, then commit; files from another session in this tree need a worktree; $skip_hint"
+    fi
+
+    # A change this large wants a reviewed plan. Added lines only: staged and
+    # unstaged against the base (a rename read at its new path), plus every
+    # untracked code file; lock files and binaries count nothing.
+    if [[ -n "$code" && "$(yaml_key plan_gate)" != "false" ]]; then
+        # Records are read NUL-separated, so no name can split; a name
+        # holding a tab or newline is sized as code.
+        sized() { case "$2" in *$'\t'* | *$'\n'*) printf '%s\tname.code\n' "$1" ;; *) printf '%s\t%s\n' "$1" "$2" ;; esac; }
+        added="$({
+            while IFS= read -r -d '' rec; do
+                n="${rec%%$'\t'*}" p="${rec#*$'\t'*$'\t'}"
+                # A rename record has an empty path, then the old and new names.
+                [[ -z "$p" ]] && { IFS= read -r -d '' p; IFS= read -r -d '' p; }
+                sized "$n" "$p"
+            done < <(g diff --numstat -z -M "$base")
+            while IFS= read -r -d '' f; do
+                [[ -f "$top/$f" && ! -L "$top/$f" ]] || continue
+                n="$( (cd "$top" && git diff --no-index --numstat -- /dev/null "$f") | cut -f1 | head -n 1)"
+                sized "${n:-0}" "$f"
+            done < "$tmp/untracked.names"
+        } | awk -F'\t' -v docs="$doc_ext" '
+            $1 == "-" { next }
+            { b = $2; sub(/.*\//, "", b); e = ""; if (b ~ /.\./) { e = tolower(b); sub(/.*\./, "", e) } }
+            e ~ docs || e == "lock" || b == "package-lock.json" || b == "pnpm-lock.yaml" { next }
+            { n += $1 } END { print n + 0 }')"
+        if [[ "$added" -gt 200 ]]; then
+            if [[ -n "$plan_skip" ]]; then
+                plan_skipped+=("$label ($added lines)")
+            else
+                [[ -n "$plan" ]] || plan="$(plan_state)"
+                [[ -n "$plan" ]] || plan=unreadable
+                plan_hint="to skip deliberately, prefix the commit with KHE_PLAN_SKIP=\"<reason>\" and tell the operator why"
+                [[ "$plan" == unreadable ]] &&
+                    fail "$label commit may add $added code lines, over 200, and the session transcript '${transcript:-none given}' could not be read to find a reviewed plan; $plan_hint, naming the unreadable transcript"
+                [[ "$plan" == yes ]] ||
+                    fail "$label commit may add $added code lines, over 200, and no tool call in this session named a repos/khe-meta/plans/<name>.md with a **Plan review:** count. Plan a change this large in plan mode with the plan-file skill and its plan-reviewer; lines from another session in this tree need a worktree; $plan_hint"
+            fi
+        fi
     fi
 
     # Only added lines are scanned, so removing personal data never blocks.
@@ -642,9 +719,13 @@ gate() {
 }
 
 for d in "${dirs[@]}"; do gate "$d"; done
-# A skipped PR rule is shown to the operator, not only to Claude.
-if [[ ${#pr_skipped[@]} -gt 0 ]]; then
-    jq -n --arg m "commit-gate: KHE_PR_SKIP (${pr_reason:-no reason given}): committing without a pull request on ${pr_skipped[*]}." \
-        '{systemMessage: $m}'
+# A skipped PR or plan rule is shown to the operator, not only to Claude.
+msgs=()
+[[ ${#pr_skipped[@]} -gt 0 ]] &&
+    msgs+=("commit-gate: KHE_PR_SKIP (${pr_reason:-no reason given}): committing without a pull request on ${pr_skipped[*]}.")
+[[ ${#plan_skipped[@]} -gt 0 ]] &&
+    msgs+=("commit-gate: KHE_PLAN_SKIP (${plan_reason:-no reason given}): committing without a reviewed plan on ${plan_skipped[*]}.")
+if [[ ${#msgs[@]} -gt 0 ]]; then
+    jq -n --arg m "$(printf '%s\n' "${msgs[@]}")" '{systemMessage: ($m | rtrimstr("\n"))}'
 fi
 exit 0

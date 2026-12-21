@@ -65,9 +65,9 @@ push. In full: [docs/commit-gate.md](docs/commit-gate.md).
 
 - **`git commit` is gated**: the gate runs the repo's `check:` first, so do not
   run it yourself; fix a failure, never work around the gate.
-- **A code commit needs a code review** in the session (Claude Code's
-  `/code-review`, Antigravity's code-reviewer); `KHE_REVIEW_SKIP="<reason>"`
-  skips it, and tell the operator why. Others' dirty files count too.
+- **A code commit needs a code review**, and over 200 added code lines a
+  reviewed plan, in the session; others' dirty files count. `KHE_REVIEW_SKIP`
+  and `KHE_PLAN_SKIP="<reason>"` skip each: tell the operator why.
 - **`pr: true` repos stay off `main`**: `git switch -c <branch>` as its own call
   first; `KHE_PR_SKIP="<reason>"` for an emergency. Stage by path, a khe-meta
   plan file in its own commit; `cd` first or `git -C`. Force pushes, admin
