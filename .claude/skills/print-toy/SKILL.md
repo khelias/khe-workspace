@@ -41,7 +41,10 @@ detail here.
 6. **Record** in the project: `project.json` (kind, state, `files` matching the
    printer's file name, source, licence, the slice in `slices/` and under `waiting`
    until it has printed, then deleted) and its README (designer, slots and colours, time, grams, changes,
-   result under `## Decisions`). After the print session run
+   result under `## Decisions`). Write each slice's plate data with `python3
+   ../khe-workshop/scripts/plate_data.py <slice> projects/<id>`, again after a re-slice; slice
+   with `--colours` for one colour too, or the room draws the plate grey. It is deleted
+   with its slice. After the print session run
    `python3 scripts/sync_prints.py` there (khe-meta `house/k2-printer.md` for
    agent-vm), then set the state, and commit and push khe-workshop-data. On the
    laptop, render the tile's `card.jpg` (khe-workshop `scripts/card.mjs --projects`).
