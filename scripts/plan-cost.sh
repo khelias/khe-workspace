@@ -35,7 +35,9 @@
 # subagent, then by the span its spawning call sits in, then by its type or
 # description (plan check, plan review), else other. An advisor call, an
 # iteration of a row, is priced by its own model into the row's bucket. A
-# session that worked on several plans counts in full for each.
+# session that worked on several plans counts in full for each. One that
+# wrote the plan only through a script in Bash, not Write or Edit, is not
+# seen as its writer, so its planning reads as work.
 #
 # --verify prints, per model, this script's sum of a session's rows before
 # its last cost-state row beside the harness's costUSD there. The harness
