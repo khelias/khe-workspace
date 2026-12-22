@@ -33,6 +33,11 @@ it working and Close out stay there, since they apply to every change.
   Estonian, goes beside the `/goal` line when the plan is handed over.
   A gain the plan promises (money, energy, time) names the script or data it
   was computed from and how it will be measured, or says it cannot be.
+  A new plan is at most 600 words when it is handed over, header and
+  `## Run` included (`wc -w`); what a run adds later does not count. A
+  longer one says why in a `**Length:**` header line. Cut what the code, an
+  ADR or a linked doc already says, and answer a review finding by
+  rewriting the step, not by adding a paragraph about it.
   The plan's Context names the ready-made solutions found for what it
   builds, which one was tried, and what it lacks that our own code fills
   (`AGENTS.md` "Judgement"); "none found" says where it looked. Context
@@ -55,8 +60,9 @@ it working and Close out stay there, since they apply to every change.
   `model` parameter, so it runs on opus) review it: what does the plan
   get wrong or leave out that would break the goal or correctness,
   which decision it makes lacks its ADR step, does it build something a
-  ready-made solution already does, and does the TL;DR still
-  match the Steps? Gaps, not style. Verify
+  ready-made solution already does, does the TL;DR still match the
+  Steps, and is it over 600 words without a `**Length:**` reason? Gaps,
+  not style. Verify
   each finding, fix the plan for the real ones, say which
   were dropped, and write `**Plan review:** <n> (<d> dropped)` under the
   plan's Status for `retro`'s Caught line to copy. Plan mode names the file with a random slug and allows no
