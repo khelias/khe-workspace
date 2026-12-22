@@ -1,6 +1,6 @@
 ---
 name: print-toy
-description: Turn a child's wish into a printed toy on the K2 - find two or three proven models, send their pictures, remix the one picked into the CFS colours, slice with the real colours, send the preview, print on "prindi" and keep a record; design our own only for what does not exist. Use when the operator asks for a toy, a figure, a fidget, a flexi animal or anything to print for the children.
+description: Turn a child's wish into a printed toy on the K2 - find two or three proven models, send their pictures, remix the one picked into the CFS colours, slice with the real colours, send the preview, print on "prindi" and keep a record; design our own only for what does not exist, tried in Claude 3D Builds first. Use when the operator asks for a toy, a figure, a fidget, a flexi animal or anything to print for the children, and before designing any new printed part of our own (a holder, a box, a hinge, an add-on for the makett).
 ---
 
 # Print a toy
@@ -49,7 +49,13 @@ detail here.
    agent-vm), then set the state, and commit and push khe-workshop-data. On the
    laptop, render the tile's `card.jpg` (khe-workshop `scripts/card.mjs --projects`).
 
-**Nothing fits.** Design only the missing part. Show concept pictures before
+**Nothing fits.** Design only the missing part, and try it in Claude 3D Builds
+first, in every new project, household parts included (operator, 2026-12-22;
+how, and what to check: `k2-printer.md` "A design of our own"). Its result need
+not be the one printed: OpenSCAD or a generator we have takes over where it does
+better, and a part published in khe-workshop still needs OpenSCAD source (its
+ADR-001). The project's README says under `## Decisions` what 3D Builds gave and
+which design was kept, why. A re-slice or a new run of a generator is not a new design. Show concept pictures before
 building anything. A mechanism of our own gets a small test piece first. A
 container is sized to the toy at the scale it prints. Check the slicer's first
 layer, not only our model. Our own parts go to khe-workshop as public source.
