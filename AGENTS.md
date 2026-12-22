@@ -28,9 +28,9 @@ chain in run order, cleanup included, split only for a check
   never ssh as `khe`; root work there is git and a deploy, or a handover `ssh -t
   khe@docker-vm "..."` (khe-homelab `AGENTS.md` "Access and operations").
 - Kept with the operator in every session: pushing others' commits (khe-meta
-  excepted), a `.github/workflows/` diff, a khe-ui `v*` tag (it publishes to
-  npm), fetching secrets, and approving a fork PR's run on a homelab-runner repo
-  after reading its workflows (ADR-023 point 5, `ESTATE.md` "Adding a repo").
+  excepted), a `.github/workflows/` diff, fetching secrets, and approving a fork
+  PR's run on a homelab-runner repo after reading its workflows (ADR-023 point
+  5, `ESTATE.md` "Adding a repo").
 - All harnesses share each repo's tree: `git status` before the first edit; on
   others' changes use a `repos/<name>` worktree, its dependencies installed.
 - Commit freely; right before a push `git fetch`, check it is not behind, stop

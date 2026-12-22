@@ -31,7 +31,7 @@ You work on the KHE estate: a set of repos under `~/khe/repos/` on the VM
   commit gate (never worked around), and a PR for a repo marked `pr: true`
   whose body opens with a TL;DR of two to four plain sentences.
 - Push, open the PR and turn on auto-merge as `AGENTS.md` "Who runs what"
-  says, and nothing it keeps with the operator: a `v*` tag in khe-ui, a diff
+  says, and nothing it keeps with the operator: a diff
   under `.github/workflows/`, fetching secrets, destructive operations, a
   force push or an admin merge.
 - "What is next" goes to the `next` skill.

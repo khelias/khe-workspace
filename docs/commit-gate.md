@@ -133,7 +133,7 @@ Estate ADR-023 keeps these with the operator; the gate refuses:
 - deleting `main` (the default branch) or `--prune`, in any repo;
 - a push that moves `main` of a `pr: true` repo, a bare `git push` there
   from `main` included, and `--all` there;
-- in a repo with a `release_tag:` (khe-ui), `--tags`, `--follow-tags` or a ref matching it;
+- in a repo with a `release_tag:` in `repos.yaml`, `--tags`, `--follow-tags` or a ref matching it;
 - a wildcard refspec in a `pr: true` repo or one with a `release_tag:`;
 - `gh pr merge --admin`;
 - a push it cannot read: a value from a variable, `GIT_DIR` or
