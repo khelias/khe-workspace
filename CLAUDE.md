@@ -43,5 +43,4 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   the gate is the net, Boundaries apply; auto mode may stop config deletes or
   bulk scripts, not inline Python on named entities. On agent-vm (`~/khe`) its
   sandbox has no retry, git, `git push` and `gh` work in it, no browser pane:
-  [khe-homelab `infrastructure/agent-vm.md`](https://github.com/khelias/khe-homelab/blob/main/infrastructure/agent-vm.md),
-  [docs/agent-vm-sessions.md](docs/agent-vm-sessions.md).
+  [khe-homelab `infrastructure/agent-vm.md`](https://github.com/khelias/khe-homelab/blob/main/infrastructure/agent-vm.md).
