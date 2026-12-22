@@ -131,7 +131,7 @@ repos:
     topics: bedtime-stories,pwa,text-to-speech,typescript,vite
   - name: khe-bunny-tales
     url: https://github.com/khelias/khe-bunny-tales.git
-    check: v=.venv/Scripts; [ -d $v ] || v=.venv/bin; test -x $v/python || { echo "khe-bunny-tales has no .venv, create it with python3 -m venv .venv and install requirements.txt into it"; exit 1; }; $v/python scripts/check.py && $v/python -m unittest discover -s scripts -q && node scripts/scenes/render.mjs --check
+    check: v=.venv/Scripts; [ -d $v ] || v=.venv/bin; test -x $v/python || { echo "khe-bunny-tales has no .venv, create it with python3 -m venv .venv and install requirements.txt into it"; exit 1; }; $v/python scripts/check.py && $v/python -m unittest discover -s scripts -q
     description: "The family's bedtime stories of the bunny family and the world they share"
     visibility: private
     homepage: https://khe.ee/stories/

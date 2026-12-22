@@ -15,7 +15,7 @@ archive commit. If `repos/khe-bunny-tales` is missing, run
 command in its AGENTS.md before archiving.
 
 Archiving a story includes its picture, drawn from its full text and
-rendered by `scripts/scenes/` ("Arhiveeri jutt" step 4), which the operator
+rendered with Blender by `film/covers.py` ("Arhiveeri jutt" step 4), which the operator
 approves before it is kept.
 
 Archiving needs no audio. The reading is exported (`scripts/export.py`) and
