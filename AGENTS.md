@@ -99,8 +99,7 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 - **Look for what exists before planning or building**: our earlier work (docs,
   git, plans, transcripts), then ready-made tools. Try the best one; our own
   code only fills what it lacks, and the plan says what was found.
-- **Prefer the current stable version**: check the newest before pinning.
-- **Write longer plans to a file, not into the conversation.**
+- **Prefer the current stable version; write longer plans to a file.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
 - **Write short from the first draft.** Each user-facing string makes one point;
@@ -148,7 +147,8 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 ## Boundaries
 
 - **Ask first:** destructive operations (`rm -rf`, `git reset --hard`, dropping
-  tables), rewriting published commits, new dependencies.
+  tables), rewriting published commits, a major version, a dependency that costs
+  money or sends data out. Others, held Renovate PRs too, it takes and reports.
 - **Never:** force-push or admin-merge by any route (`gh api` too), skip hooks
   (`--no-verify`), commit secrets or credentials, sign commits or PRs as an
   agent (`Co-Authored-By`, "generated with"), forks too.

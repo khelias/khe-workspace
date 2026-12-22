@@ -47,7 +47,8 @@ python3 scripts/docs-check.py --meta
   output is leftover, not work; any other dirty file may be another
   session's, so say so rather than call it abandoned.
 - A Renovate PR is held for review once its CI is green and it is more than
-  a day old. A failed CI on a PR or on `main` is an item of its own.
+  a day old. It is the agent's work: read its release notes against what the
+  repo uses, then merge; only a major asks the operator. A failed CI on a PR or on `main` is an item of its own.
 - A workflow that is not active is reported, each one by name: something
   switched it off, and the reason should be in its plan's Status, or under
   **Waiting** in the Backlog when there is no plan.
