@@ -1,0 +1,79 @@
+---
+name: blender-render
+description: Render a picture or a film with Blender from code - pick the machine, look at stills before a long run, keep a long run resumable, and avoid the traps earlier renders hit. ALWAYS use before writing or running a Blender script in any repo (studio stills of a makett, the relief map sheet, the 3D house's stills, an opening or story film), and when a render is slow, black, missing parts or wrong in colour. Not for a printed part (print-toy) or a live 3D view on a page.
+---
+
+# Render with Blender
+
+Blender 5.3 runs headless from a Python script. It is a hand tool: no
+check, CI job or page needs it, and what ships is the finished picture or film. Each
+repo has its own commands; this skill has what they share.
+
+## Where it is used
+
+| What | Commands |
+|---|---|
+| Studio stills and the drawing-to-makett film | khe-makett `AGENTS.md`, `scripts/stills.sh`, `scripts/film.sh` |
+| Relief maps in their palettes | the `relief-map` skill |
+| The 3D house's stills for the tablet | khe-home-assistant `docs/operational-notes.md`, "Tablet hero Cycles pictures" |
+| khe.ee's opening film | khe-sites `film/README.md` |
+| A bedtime story as paper theatre | khe-bunny-tales `film/slowest-blink/README.md` |
+| Drawings from a building model (Bonsai) | khe-kavand `AGENTS.md` |
+
+Start a new one from the nearest of these, not from an empty file.
+
+## Which machine
+
+- **The laptop** does stills, previews and short films. Measured there: 7.5 s a frame at
+  1920x1080 and 64 samples (paper scenes), about 25 s at 1480x924 and 64 samples
+  (the house), half a minute at 1344x1008 and 128 samples (a makett).
+- **The desktop** (Windows, RTX 4080) is for a film that would take the laptop many hours.
+  Blender's public benchmark puts it at about 3.5 times the laptop; no render of ours has
+  been timed there. No session here reaches it, so the operator gets a zip with one
+  `.cmd` to start, like khe-bunny-tales' `ALUSTA.cmd`.
+- Not agent-vm.
+
+## Run it
+
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
+      --python-exit-code 1 --python scene.py -- <arguments>
+
+- **Outside the Bash sandbox**, or Cycles does not reach the GPU.
+- `--factory-startup` forgets the GPU setting, so the script picks the device itself: try
+  `OPTIX`, `CUDA` and `METAL`, and print which one it got.
+- `--factory-startup` also empties the shared extensions folder's Python packages. A
+  project that needs an extension has its own `BLENDER_USER_EXTENSIONS` (khe-kavand).
+- `--python-exit-code 1`, or a failed script exits as a success.
+
+## Before a long run
+
+1. **Stills first**: one per scene, small, on one sheet, looked at by you.
+2. **A clip of about 20 seconds** to the operator for the style, before the rest is drawn.
+3. **Time frames from all over the film**, not the first one, and multiply. Another render or
+   a voice model at the same time about halves the speed; say the time after measuring it.
+4. **A small preview of the whole**, every second frame, before full size.
+
+## A long run
+
+- One file per frame, and a frame that exists is skipped, so a stopped run goes on. After a
+  scene changes, its old frames are deleted or go to a new folder, or they stay in the film.
+- Run it in the background, two Blenders at most, and watch the memory: on 2026-12-22
+  parallel work locked the laptop up. Stop only your own process, by its number.
+- **Look at the frames in a row afterwards.** With `use_persistent_data` a long run lost the
+  back walls of some boxes, while the same frames drawn alone were right. Turn it off, or draw
+  the bad frames again from a fresh start.
+- The first frame with motion blur waits while the GPU code compiles; that is not a hang.
+
+## Colour
+
+`AgX` for a scene that should look like a photo. `Standard` when a colour has to come out as
+its hex, as a filament swatch does: AgX lightens the middle tones.
+
+## Windows
+
+- Make every path absolute in the script (`os.path.abspath`), or the frames may land elsewhere.
+- A `.cmd` has CRLF line ends and plain ASCII. Blender's own Python runs the picture
+  steps; `pip` may need `ensurepip` first.
+- Say that it is untried until it has run there.
+
+A trap that cost time and holds for the next render goes here; one project's own goes in its README.
