@@ -58,7 +58,7 @@
         "hooks": [
           {
             "type": "prompt",
-            "prompt": "$ARGUMENTS - If stop_hook_active is true, return {\"ok\": true}. Return {\"ok\": false, \"reason\": \"End this turn with the question card: ask the choice with AskUserQuestion, the recommended option first.\"} only if last_assistant_message ends on a prose question (any options may be listed after it) that asks the operator to pick one of two to four options, or to say yes or no to the agent's own next step (a push, an edit, a run). Return {\"ok\": true} for everything else: a report, a handover (a /goal line, a command block, a request for the operator to do something themselves, such as run a command, send a photo or say when it is done), a statement or offer that is not a question, a progress report in a running /goal or task, or a question already asked with the card.",
+            "prompt": "$ARGUMENTS - If stop_hook_active is true, return {\"ok\": true}. Otherwise judge only the prose question that last_assistant_message ends on (any options may be listed after it). If it asks the operator to say yes or no to the agent's own next step (a commit, a push, an edit, a run, going on), return {\"ok\": false, \"reason\": \"If AGENTS.md lets you do this step unasked and the operator has not held it back, do it now and report it. If it is one to ask first (money, prints, deletions, looks, wording, Boundaries) or beyond what was asked for, ask it with AskUserQuestion, the recommended option first.\"}. If it asks them to pick one of two to four stated options, return {\"ok\": false, \"reason\": \"End this turn with the question card: ask the choice with AskUserQuestion, the recommended option first.\"}, unless the options are looks or ideas to talk over, shown as pictures. Return {\"ok\": true} for everything else: a report, a handover (a /goal line, a command block, a request for the operator to do something themselves, such as run a command, send a photo or say when it is done), a statement or offer that is not a question, an open question, a progress report in a running /goal or task, or a question already asked with the card. Copy the reason word for word.",
             "timeout": 20
           }
         ]
@@ -73,6 +73,17 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/commit-gate.sh",
             "timeout": 300,
             "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/question-language.py",
+            "timeout": 5,
+            "onFailure": "continue"
           }
         ]
       }

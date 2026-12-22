@@ -88,8 +88,9 @@ Corrections the operator made more than once. On a repeat (memory, transcripts)
 propose, not add, a one-line entry or checkable hook that replaces or shortens
 one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 
-- **Check a fact or number at its source**, inherited ones too, before acting:
-  one unchecked row undoes nothing; say what is unverified, invent no reason.
+- **The first answer survives "kindel?"**: check facts, inherited ones too, at
+  their source (house docs, our work, several current web pages) before acting
+  or advising; say what it rests on and what is unchecked, invent no reason.
 - **Keep effort and payoff in proportion.** Say what the existing data,
   hardware or prints give before proposing money, a weekend or a new print.
 - **Ask when people actually do the thing before optimising timing.** Pin down
@@ -101,13 +102,12 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 - **Write longer plans to a file, not into the conversation.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
-- **Research before the first answer**: for advice, a tool or a setup change,
-  search several current web sources before answering or changing anything.
 - **Write short from the first draft.** Each user-facing string makes one point;
   an explanation beside the thing it explains is cut.
 - **Show a layout change as phone and tablet pictures before it goes live**,
   a rewrite as old-beside-new close-ups by day and night; numbers are no look.
-- **Ask in the operator's words**: name the thing and the choice, no mechanism.
+- **Open with what changed for the operator or the one thing they must do**, in
+  Estonian and their words: no step code, ADR or mechanism, in a question too.
 
 ## Code and docs
 

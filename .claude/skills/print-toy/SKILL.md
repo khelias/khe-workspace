@@ -37,7 +37,13 @@ detail here.
    at the first layer. Follow the print order in `k2-printer.md`: the slice's
    preview goes to the operator with the time and flush grams, again after any
    change, and nothing starts before their "prindi" for that file. A camera frame
-   after the first layers.
+   after the first layers. "Prindi" is consent, not a check, so before asking for it:
+   - look inside: a picture of the model cut open, and the slicer's layers at the
+     heights where walls, floors and holes start;
+   - read the project's `## Decisions` and tick them off part by part on the plate:
+     scale, colours, rooms, joints, what was dropped;
+   - a joint has fitted on a real part, at its full length and in the direction it prints;
+   - after a failed print, name what was changed; the same file is not sent again.
 6. **Record** in the project: `project.json` (kind, state, `files` matching the
    printer's file name, source, licence, the slice in `slices/` and under `waiting`
    until it has printed, then deleted) and its README (designer, slots and colours, time, grams, changes,

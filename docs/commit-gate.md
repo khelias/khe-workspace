@@ -171,7 +171,13 @@ seen. That is why a session never commits or pushes on docker-vm.
   time, session id, error (`rate_limit` for the usage limit) and transcript
   path to the main checkout's gitignored `.claude/state/stop-failures.log`,
   trimmed to 200 lines; `next` reports the last day's.
+- A `PreToolUse` hook on the question card,
+  `.claude/hooks/question-language.py`, refuses a card with a question or an
+  option description in English; it passes what it cannot read.
 - A `Stop` prompt hook in `.claude/settings.json` sends a turn back when it
-  ends on the operator's choice in prose instead of the question card; it
+  ends on a choice in prose instead of the question card, or asks leave for a
+  step of the agent's own: that one it does if `AGENTS.md` allows it, else it
+  asks with the card. It does not judge language or clarity: tried on past
+  turns on 2026-12-22, the small model took Estonian for English. It
   lets through a turn a hook already sent back, which should let a `/goal`
   run's turns pass.
