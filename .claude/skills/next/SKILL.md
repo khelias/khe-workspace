@@ -54,7 +54,7 @@ python3 scripts/docs-check.py --meta
 - A push, a PR merge and VM diagnosis are the agent's where its session
   allows (estate ADR-023): list them as work, not as the operator's. Offer
   the operator only what `AGENTS.md` "Who runs what" keeps with them (a
-  foreign commit in the push, a workflow diff, secrets,
+  push that waits for their look, a workflow diff that widens access, secrets,
   destructive commands), or every push where the session refuses it.
 
 Plans in `repos/khe-meta/plans/`: open `- [ ]` steps, or a Status line (in

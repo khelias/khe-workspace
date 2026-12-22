@@ -27,14 +27,14 @@ chain in run order, cleanup included, split only for a check
 - On docker-vm the agent runs `docker-vm-agent <verb>` (`help` lists them),
   never ssh as `khe`; root work there is git and a deploy, or a handover `ssh -t
   khe@docker-vm "..."` (khe-homelab `AGENTS.md` "Access and operations").
-- Kept with the operator in every session: pushing others' commits (khe-meta
-  excepted), a `.github/workflows/` diff, fetching secrets, and approving a fork
-  PR's run on a homelab-runner repo after reading its workflows (ADR-023 point
-  5, `ESTATE.md` "Adding a repo").
+- Kept with the operator in every session: fetching secrets, a workflow diff
+  that widens permissions, secrets or runner access (others go after a security
+  review), approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
 - All harnesses share each repo's tree: `git status` before the first edit; on
   others' changes use a `repos/<name>` worktree, its dependencies installed.
-- Commit freely; right before a push `git fetch`, check it is not behind, stop
-  on others' commits in `git log --oneline @{u}..`; report what went where.
+- Commit freely; right before a push `git fetch`, check it is not behind;
+  others' commits in `git log --oneline @{u}..` go too, unless they wait for the
+  operator's look or another plan's `**Running:**` names the repo; report them.
 - khe-meta (private, docs only) is pushed after each commit, others' included,
   so plans reach the other machine; rebase when behind, stop on a conflict.
 - A `pr: true` repo (`repos/repos.yaml`) takes agent work through a PR whose
