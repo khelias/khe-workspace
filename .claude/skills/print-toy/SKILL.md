@@ -24,8 +24,9 @@ detail here.
    the operator or the children pick.
 3. **Get it.** Printables downloads without a login, MakerWorld with the
    operator logged in. Ask before each download, with its name, source and size.
-   The files go to the toy's project folder, under `source/`, so agent-vm can slice
-   them too; one over 10 MB stays out of git (khe-workshop-data `AGENTS.md` "Files"). A
+   The files go to the toy's project folder, under `source/`, with a name of
+   a-z, 0-9, dot, `_` and `-`, and into the homelab's print store, not git
+   (khe-workshop-data `AGENTS.md` "Files"), so agent-vm can slice them too. A
    downloaded model or a remix of it never goes into khe-workshop, an artifact
    or any public build; most licences allow a private remix and forbid sharing it.
 4. **Remix.** `k2_import_3mf.py list`, then `extract` with the slot mapping
@@ -47,8 +48,9 @@ detail here.
      under it or, on a thing that opens, inside: find it in the slice's layers;
    - after a failed print, name what was changed; the same file is not sent again.
 6. **Record** in the project: `project.json` (kind, state, `logo`, `files` matching the
-   printer's file name, source, licence, the slice in `slices/` and under `waiting`
-   until it has printed, then deleted) and its README (designer, slots and colours, time, grams, changes,
+   printer's file name, source, licence, the slice in `slices/`, put in the print
+   store (`scripts/prints.py put`), and under `waiting` until it has printed, then
+   deleted with `prints.py delete`) and its README (designer, slots and colours, time, grams, changes,
    result under `## Decisions`). Write each slice's plate data with `python3
    ../khe-workshop/scripts/plate_data.py <slice> projects/<id>`, again after a re-slice; slice
    with `--colours` for one colour too, or the room draws the plate grey. It is deleted

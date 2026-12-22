@@ -74,8 +74,9 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
    position at 0, 0> --no-brim --filaments 4 --filament-ids <each part's slot>
    --colours <the four loaded colours>`, the pinned OrcaSlicer first in PATH. Send the
    preview with its time, grams, tool changes and flush. Small water in a country
-   costs most of the flush: offer it off or in the frame's colour. The slice waits in
-   the project's `waiting`.
+   costs most of the flush: offer it off or in the frame's colour. The slice goes to the
+   project's `slices/`, into the print store (khe-workshop-data `scripts/prints.py
+   put`) and waits in its `waiting`.
 7. **Upload and print**: `k2.py upload` puts a checked file on the printer and starts
    nothing; `k2.py print` only on "prindi" for that file (khe-meta
    `house/k2-printer.md`).
