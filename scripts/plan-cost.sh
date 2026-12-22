@@ -45,7 +45,7 @@
 # the script reads a little low.
 #
 # Prices: USD per million tokens from
-# https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-20.
+# https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-22.
 # Runs under macOS /bin/bash 3.2 and bash 5; needs jq and perl. Read-only.
 set -uo pipefail
 
@@ -58,8 +58,9 @@ usage() {
     exit 2
 }
 
-# model prefix, input, 5m write, 1h write, cache read, output. The longest
-# prefix wins, so a dated id (claude-haiku-4-5-20251001) finds its row.
+# model, input, 5m write, 1h write, cache read, output. A dated id
+# (claude-haiku-4-5-20251001) finds its row; a version with no row is
+# unpriced, never priced as the version before it.
 # Haiku 5.5's second row applies to a request whose prompt is over 100k.
 prices='[
   ["claude-fable-5-2", 8, 10, 16, 0.20, 40],
@@ -68,6 +69,7 @@ prices='[
   ["claude-mythos-5-1", 10, 12.5, 20, 0.25, 50],
   ["claude-fable-5", 10, 12.5, 20, 1, 50],
   ["claude-mythos-5", 10, 12.5, 20, 1, 50],
+  ["claude-opus-5-6", 4, 5, 8, 0.20, 20],
   ["claude-opus-5-5", 4, 5, 8, 0.20, 20],
   ["claude-opus-5", 5, 6.25, 10, 0.50, 25],
   ["claude-opus-4-8", 5, 6.25, 10, 0.50, 25],
@@ -76,6 +78,7 @@ prices='[
   ["claude-opus-4-5", 5, 6.25, 10, 0.50, 25],
   ["claude-opus-4-1", 15, 18.75, 30, 1.50, 75],
   ["claude-opus-4", 15, 18.75, 30, 1.50, 75],
+  ["claude-sonnet-5-6", 2, 2.5, 4, 0.10, 10],
   ["claude-sonnet-5-5", 2, 2.5, 4, 0.10, 10],
   ["claude-sonnet-5", 2, 2.5, 4, 0.20, 10],
   ["claude-sonnet-4-6", 3, 3.75, 6, 0.30, 15],
@@ -95,8 +98,6 @@ jq_lib='
 def rows: [foreach inputs as $l ({f: null, n: -1};
     if $l | startswith("\u0001") then .f = $l[1:] | .row = false else .n += 1 | .row = true | .l = $l end;
     select(.row) | {f, line: .n, o: (.l | fromjson? | objects)}) | select(.o != null)];
-def model_row($m):
-  ($prices | map(select(.[0] as $p | $m == $p or ($m | startswith($p + "-")))) | max_by(.[0] | length));
 def price($u; $m):
   ($u.cache_creation // {}) as $cc
   | ($u.input_tokens // 0) as $in | ($u.output_tokens // 0) as $out
@@ -104,9 +105,9 @@ def price($u; $m):
   | ($cc.ephemeral_1h_input_tokens // 0) as $w1
   | (if $cc.ephemeral_5m_input_tokens != null then $cc.ephemeral_5m_input_tokens
      else ($u.cache_creation_input_tokens // 0) - $w1 end) as $w5
-  | (if ($m | startswith("claude-haiku-5-5")) and ($in + $cr + $w5 + $w1) > 100000
-     then "claude-haiku-5-5>100k" else $m end) as $key
-  | (if $key == $m then model_row($m) else ($prices | map(select(.[0] == $key)) | first) end) as $p
+  | ($m | sub("-[0-9]{8}$"; "")
+     | if . == "claude-haiku-5-5" and ($in + $cr + $w5 + $w1) > 100000 then . + ">100k" else . end) as $key
+  | ($prices | map(select(.[0] == $key)) | first) as $p
   | if $p == null or (($u.speed // "standard") != "standard") then null
     else (($in * $p[1] + $w5 * $p[2] + $w1 * $p[3] + $cr * $p[4] + $out * $p[5]) / 1e6
           + (($u.server_tool_use.web_search_requests // 0) * $search))
@@ -193,10 +194,13 @@ if [[ "${1:-}" == --verify ]]; then
            | map(.parts[])) as $parts
         | ($parts | map(.model) | unique)[]
         | . as $m
-        | ($parts | map(select(.model == $m)) | [.[].cost // 0] | add) as $sum
+        | ($parts | map(select(.model == $m) | .cost)) as $costs
+        | ($costs | map(. // 0) | add) as $sum
+        | ($costs | map(select(. == null)) | length) as $unpriced
         | ($cs.o.modelUsage[$m].costUSD // 0) as $theirs
         | "\($m)\tscript \($sum * 100 | round / 100)\tharness \($theirs * 100 | round / 100)\t"
           + (if $theirs > 0 then "diff \((($sum - $theirs) / $theirs * 1000 | round) / 10)%" else "diff -" end)
+          + (if $unpriced > 0 then "\tunpriced \($unpriced)" else "" end)
     '
     exit $?
 fi

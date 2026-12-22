@@ -217,6 +217,15 @@ printf '# K\n' >"$meta/plans/küte.md"
 expect_eq "a non-ASCII name, a full stop after it, a missing folder" \
     "$(bash "$here/plan-cost.sh" "$meta/plans/küte.md" --projects "$proj" --projects "$work/none" 2>/dev/null)" \
     '**Cost:** plan -; work $1.00; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $1.00; sessions 0+1; unpriced 0.'
+printf '# Zeta\n' >"$meta/plans/zeta.md"
+{
+    human "2026-12-19T08:00:00Z" "run plans/zeta.md"
+    a "$(id)" "2026-12-19T08:00:01Z" "$(text work)" "$dollar" claude-opus-5-6
+    a "$(id)" "2026-12-19T08:00:02Z" "$(text work)" "$dollar" claude-opus-5-99
+} >"$proj/s11.jsonl"
+expect_eq "Opus 5.6 has its own price, a version with no row is unpriced" \
+    "$(bash "$here/plan-cost.sh" "$meta/plans/zeta.md" --projects "$proj" 2>&1)" \
+    '**Cost:** plan -; work $1.00; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $1.00; sessions 0+1; unpriced 1.'
 expect_eq "no project folders" "$(HOME="$work" bash "$here/plan-cost.sh" "$plan" 2>&1)" \
     '**Cost:** plan -; work -; plan review -; plan check -; simplify -; code review -; security review -; retro -; other -; total $0.00; sessions 0+0; unpriced 0.'
 
@@ -225,6 +234,7 @@ v="$work/verify.jsonl"
 {
     a "$(id)" "$T:01Z" "$(text one)"
     a "$(id)" "$T:02Z" "$(text two)"
+    a "$(id)" "$T:02Z" "$(text three)" "$dollar" claude-opus-5-99
     jq -n -c '{type: "cost-state", modelUsage: {"claude-opus-5-5": {costUSD: 1}}}'
     jq -n -c '{type: "cost-state", modelUsage: {"claude-opus-5-5": {costUSD: 3}}}'
     a "$(id)" "$T:09Z" "$(text after)"
@@ -235,7 +245,7 @@ mkdir -p "$work/verify/subagents"
     a "$(id)" "$T:05Z" "$(text later)"
 } >"$work/verify/subagents/agent-v1.jsonl"
 expect_eq "--verify" "$(bash "$here/plan-cost.sh" --verify "$v" 2>&1)" \
-    "$(printf 'claude-opus-5-5\tscript 3\tharness 3\tdiff 0%%')"
+    "$(printf 'claude-opus-5-5\tscript 3\tharness 3\tdiff 0%%\nclaude-opus-5-99\tscript 0\tharness 0\tdiff -\tunpriced 1')"
 
 [[ "$failures" -eq 0 ]] || { echo "$failures failed"; exit 1; }
 echo "all passed"
