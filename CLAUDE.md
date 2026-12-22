@@ -19,8 +19,7 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
 - **See it working** (UI: in the browser pane); **close out** with
   `retro`; `agent-metrics` weekly; `docs-standard` for READMEs and docs.
 - **Ask with the question card** (`AskUserQuestion`, recommended option first)
-  when a turn would end on the operator's choice or before open-ended work; not
-  for what code or a default answers, nor mid-`/goal` unless blocked.
+  for what `AGENTS.md` leaves to ask; a `/goal` run, even then, only if blocked.
 
 ## Harness facts
 

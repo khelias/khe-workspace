@@ -54,7 +54,9 @@ chain in run order, cleanup included, split only for a check
   plan's Status in the same step, else under Waiting.
 - At most three plans run (`scripts/workspace.sh running`, quiet ones count
   until cleared); a `/goal` run asks on a fourth, "Pane tööd käima" fills gaps.
-- Ask clarifying questions before writing: every iteration costs a deploy.
+- Before writing, ask only what changes the result and no code, doc, transcript
+  or default answers; take a clearly better, easily undone option and report it.
+  Always ask about money, prints, deletions, looks, wording and Boundaries.
   Read-only APIs (Home Assistant, GitHub) the agent uses directly.
 
 ## Workspace hooks
@@ -105,8 +107,7 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   an explanation beside the thing it explains is cut.
 - **Show a layout change as phone and tablet pictures before it goes live**,
   a rewrite as old-beside-new close-ups by day and night; numbers are no look.
-- **Ask in the operator's words, only what transcripts, sessions and git cannot
-  answer**: a card names the thing and the choice, not the mechanism.
+- **Ask in the operator's words**: name the thing and the choice, no mechanism.
 
 ## Code and docs
 
