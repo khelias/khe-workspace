@@ -57,6 +57,8 @@ Start a new one from the nearest of these, not from an empty file.
 
 - One file per frame, and a frame that exists is skipped, so a stopped run goes on. After a
   scene changes, its old frames are deleted or go to a new folder, or they stay in the film.
+  Render to a temporary name and rename it, or a half-written frame counts as done. Seed the
+  random numbers where each scene is built, or stars and dust jump where a run was resumed.
 - Run it in the background, two Blenders at most, and watch the memory: on 2026-12-22
   parallel work locked the laptop up. Stop only your own process, by its number.
 - **Look at the frames in a row afterwards.** With `use_persistent_data` a long run lost the
