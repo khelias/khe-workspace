@@ -28,15 +28,18 @@ Start a new one from the nearest of these, not from an empty file.
   1920x1080 and 64 samples (paper scenes), about 25 s at 1480x924 and 64 samples
   (the house), half a minute at 1344x1008 and 128 samples (a makett).
 - **The desktop** (Windows, RTX 4080) is for a film that would take the laptop many hours.
-  Blender's public benchmark puts it at about 3.5 times the laptop; no render of ours has
-  been timed there. No session here reaches it, so the operator gets a zip with one
-  `.cmd` to start, like khe-bunny-tales' `ALUSTA.cmd`.
+  Measured there on 2026-12-22, with OptiX: 0.8 to 1.7 s a frame at 1920x1080 and 64 samples
+  over the first 440 frames of the paper film; its later scenes were not timed. A Claude
+  session on the desktop runs the render itself. A session elsewhere cannot reach it: the
+  operator opens one there, or gets a zip with one `.cmd`, like khe-bunny-tales' `ALUSTA.cmd`.
 - Not agent-vm.
 
 ## Run it
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
       --python-exit-code 1 --python scene.py -- <arguments>
+
+On the desktop the program is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 
 - **Outside the Bash sandbox**, or Cycles does not reach the GPU.
 - `--factory-startup` forgets the GPU setting, so the script picks the device itself: try
