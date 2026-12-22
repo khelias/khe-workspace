@@ -31,6 +31,8 @@ it working and Close out stay there, since they apply to every change.
   (`AGENTS.md` "Who runs what"): what changes and what the operator will
   notice, what could go wrong, how to undo it. The same TL;DR, in
   Estonian, goes beside the `/goal` line when the plan is handed over.
+  A gain the plan promises (money, energy, time) names the script or data it
+  was computed from and how it will be measured, or says it cannot be.
   The plan's Context names the ready-made solutions found for what it
   builds, which one was tried, and what it lacks that our own code fills
   (`AGENTS.md` "Judgement"); "none found" says where it looked. Context
@@ -95,7 +97,7 @@ it working and Close out stay there, since they apply to every change.
   the `**Running:**` lines in `plans/*.md`, and stops to ask the operator
   when another plan names a repo this run will change, or when the running
   lines already reach the limit in `AGENTS.md` "Who runs what". It then writes
-  `**Running:** <laptop|agent-vm> <YYYY-MM-DD> <repo> [<repo> ...]` under
+  `**Running:** <laptop|agent-vm|windows> <YYYY-MM-DD> <repo> [<repo> ...]` under
   the plan's Status, leaving khe-meta out of the list, commits and pushes
   that file at once, reads the lines again after the push, and stops to ask
   the operator on an overlap. `retro` removes the line.
