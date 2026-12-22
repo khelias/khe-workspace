@@ -55,7 +55,6 @@ repos:
   - name: khe-ui
     url: https://github.com/khelias/khe-ui.git
     check: npm run -s check
-    release_tag: v*
     description: "Shared UI for the KHE apps, published to npm as @khelias/ui: the site header, footer and design check"
     visibility: public
     homepage: https://www.npmjs.com/package/@khelias/ui
