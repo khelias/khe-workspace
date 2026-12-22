@@ -592,7 +592,7 @@ gate() {
     done < <(cat "$tmp/unstaged.names" "$tmp/untracked.names")
     if [[ -n "$big" ]]; then
         [[ -n "$size_skip" ]] ||
-            fail "$label commit may add a file over 10 MB: $big. Git history keeps it for good, so keep it out of git (.gitignore); where large files go is in repos/khe-meta/plans/large-file-store.md. A file from another session in this tree needs a worktree; to skip deliberately, prefix the commit with KHE_SIZE_SKIP=\"<reason>\" and tell the operator why"
+            fail "$label commit may add a file over 10 MB: $big. Git history keeps it for good, so keep it out of git (.gitignore); where large files go is in estate ADR-055 (repos/khe-architecture/decisions/055-large-files-stay-out-of-git.md). A file from another session in this tree needs a worktree; to skip deliberately, prefix the commit with KHE_SIZE_SKIP=\"<reason>\" and tell the operator why"
         size_skipped+=("$label: $big")
     fi
 

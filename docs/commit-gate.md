@@ -95,7 +95,9 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    a commit that may add or change a file over 10 MB (10,485,760 bytes):
    staged ones by their size in the index, unstaged and untracked ones by
    their size on disk, images and PDFs too. History keeps such a file for
-   good. An ignored file, a large file already in git that does not change
+   good, and where large files go instead is
+   [estate ADR-055](https://github.com/khelias/khe-architecture/blob/main/decisions/055-large-files-stay-out-of-git.md).
+   An ignored file, a large file already in git that does not change
    and a deleted one pass; a renamed one counts. It runs before the review
    check. `KHE_SIZE_SKIP="<reason>" git commit ...` skips only this rule and
    is shown to the operator like the PR skip. It sees one commit at a time,
