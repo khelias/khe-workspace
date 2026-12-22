@@ -148,7 +148,7 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 ## Boundaries
 
 - **Ask first:** destructive operations (`rm -rf`, `git reset --hard`, dropping
-  tables), rewriting published commits, new dependencies, CI/CD.
+  tables), rewriting published commits, new dependencies.
 - **Never:** force-push or admin-merge by any route (`gh api` too), skip hooks
   (`--no-verify`), commit secrets or credentials, sign commits or PRs as an
   agent (`Co-Authored-By`, "generated with"), forks too.
