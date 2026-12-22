@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests the commit gate's plan rule (.claude/hooks/commit-gate.sh): a commit
+# Tests two rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
 # that may add more than 200 code lines needs a reviewed plan named in the
-# session. Fixture repos in a temporary workspace, synthetic transcripts.
+# session, and one that may add a file over 10 MB is refused. Fixture repos in
+# a temporary workspace, synthetic transcripts.
 #   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
 # The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
 # copied from beside it, so a copy under test needs them there too.
@@ -152,6 +153,32 @@ check "the review rule still blocks first" 2 "$r" "git commit -m x" "$(transcrip
     "no review ran in this session"
 check "a plan named in an Antigravity tool_calls argument passes" 0 "$r" "git commit -m x" \
     "$(transcript antigravity "$review" '{"tool_calls":[{"name":"view_file","args":{"AbsolutePath":"\"/w/repos/khe-meta/plans/good.md\""}}]}')"
+
+# big <file> [<extra bytes>]: a file of 10 MB plus the extra bytes.
+big() { head -c $((10485760 + ${2:-1})) /dev/zero > "$1"; }
+repo; big "$r/a.png" 0; git -C "$r" add a.png
+check "a file of exactly 10 MB passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; big "$r/a.png"; git -C "$r" add a.png
+check "a staged file over 10 MB is blocked, an image too" 2 "$r" "git commit -m x" "$reviewed" "over 10 MB: a.png (10 MB)"
+check "KHE_SIZE_SKIP passes with its reason shown" 0 "$r" 'KHE_SIZE_SKIP="no other home" git commit -m x' \
+    "$reviewed" 'KHE_SIZE_SKIP (no other home): committing a file over 10 MB'
+check "an empty KHE_SIZE_SKIP does not skip" 2 "$r" 'KHE_SIZE_SKIP="" git commit -m x' "$reviewed"
+rm "$r/a.png"
+check "one staged and then deleted on disk is still blocked" 2 "$r" "git commit -m x" "$reviewed" "over 10 MB: a.png"
+repo; big "$r/two words.stl"
+check "an untracked file over 10 MB is blocked" 2 "$r" "git add 'two words.stl' && git commit -m x" "$reviewed" "two words.stl (10 MB)"
+printf '*.stl\n' > "$r/.gitignore"
+check "an ignored file over 10 MB passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; big "$r/base.sh"
+check "a tracked file grown over 10 MB is blocked" 2 "$r" "git commit -m x" "$reviewed" "base.sh (10 MB)"
+repo; big "$r/a.png"; git -C "$r" add a.png && git -C "$r" commit -q -m big
+printf 'x\n' > "$r/note.md"; git -C "$r" add note.md
+check "a large file already in git does not block other commits" 0 "$r" "git commit -m x" "$reviewed"
+git -C "$r" rm -q a.png
+check "removing a large file passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; oid="$(big /dev/stdout | git -C "$r" hash-object -w --stdin)"
+printf '100644 %s 0\to\314\203.png\0' "$oid" | git -C "$r" update-index -z --index-info
+check "a decomposed name only in the index is blocked" 2 "$r" "git commit -m x" "$reviewed" "over 10 MB"
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
 echo "all passed"

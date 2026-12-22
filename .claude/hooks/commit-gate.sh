@@ -15,9 +15,10 @@
 # reviewed plan in the session: a tool call naming plans/<name>.md whose file
 # in repos/khe-meta has a **Plan review:** count; KHE_PLAN_SKIP="<reason>"
 # skips only that rule, and a repo marked `plan_gate: false` is not sized.
-# Any call that
-# skips git hooks (--no-verify or -n on commit, --no-verify on push, a
-# core.hooksPath override) is refused first, by hook-bypass.awk beside this
+# A file over 10 MB is refused in every repo, since history keeps it for good;
+# KHE_SIZE_SKIP="<reason>" skips only that rule. Any call that skips git hooks
+# (--no-verify or -n on commit, --no-verify on push, a core.hooksPath
+# override) is refused first, by hook-bypass.awk beside this
 # script, which lists the forms it reads; a git commit or push it finds that
 # this script cannot place is refused too.
 # In a repo marked
@@ -422,11 +423,11 @@ add_re="${git_re}add[[:space:]]([^;&|]*[[:space:]])?(-f|--force|-[A-Za-z]*f[A-Za
 walk "$commit_re"
 
 # A deliberate skip must prefix the commit itself, alone or beside the other
-# skip in either order; on $scan a message or heredoc that mentions the
+# skips in any order; on $scan a message or heredoc that mentions the
 # variable cannot trigger it. An empty value, which $scan reads with its
 # quotes dropped, does not skip. A skip covers every
 # repo the call commits in.
-review_skip= pr_skip= plan_skip=
+review_skip= pr_skip= plan_skip= size_skip=
 skip_re="(^|[;&|(])[[:space:]]*((KHE_[A-Z]+_SKIP=[^[:space:];&|]*[[:space:]]+)+)([^[:space:];&|]*/)?${git_core}commit([[:space:]]|;|\$)"
 skip_set() {
     [[ "$1" =~ (^|[[:space:]])$2=([^[:space:]]+) ]] &&
@@ -438,6 +439,7 @@ while [[ "$rest" =~ $skip_re ]]; do
     skip_set "$vars" KHE_REVIEW_SKIP && review_skip=1
     skip_set "$vars" KHE_PR_SKIP && pr_skip=1
     skip_set "$vars" KHE_PLAN_SKIP && plan_skip=1
+    skip_set "$vars" KHE_SIZE_SKIP && size_skip=1
     rest="${rest#*"$m"}"
 done
 # The reason is read from $cmd, where its quotes are intact, but only as a
@@ -446,10 +448,7 @@ reason_of() {
     local re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)[[:space:]]+)*$1=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
     [[ "$cmd" =~ $re ]] && unquote "${BASH_REMATCH[4]}"
 }
-pr_reason= plan_reason=
-[[ -n "$pr_skip" ]] && pr_reason="$(reason_of KHE_PR_SKIP)"
-[[ -n "$plan_skip" ]] && plan_reason="$(reason_of KHE_PLAN_SKIP)"
-pr_skipped=() plan_skipped=()
+pr_skipped=() plan_skipped=() size_skipped=()
 transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
 review= plan=
 # The main transcript and its subagents' files, when the main one exists.
@@ -562,9 +561,40 @@ gate() {
                 g diff -U0 --no-color --no-ext-diff --no-textconv > "$tmp/unstaged.diff"; } &&
             g diff --name-only -z > "$tmp/unstaged.names" &&
             g ls-files -z --others --exclude-standard > "$tmp/untracked.names" &&
-            g diff --cached --name-only -z --no-renames "$base" > "$tmp/renamed.names"
+            g diff --cached --name-only -z --no-renames "$base" > "$tmp/renamed.names" &&
+            g diff --cached --raw -z --no-renames --no-abbrev --diff-filter=d "$base" > "$tmp/staged.raw"
     }
     list_changes || fail "git could not list the changes in $label"
+
+    # Staged files are measured in the index, the rest on disk, so one that is
+    # large in both is named twice. The index is asked by object id: on macOS git
+    # rewrites a decomposed name in an argument and would not find it. A
+    # submodule or an unmerged path has no size to read.
+    big=
+    oversize() {
+        [[ "$1" -gt 10485760 ]] || return 0
+        big="${big:+$big, }$2 ($(($1 / 1048576)) MB)"
+    }
+    names=() ids=
+    while IFS= read -r -d '' rec && IFS= read -r -d '' f; do
+        rec="${rec% *}"
+        names+=("$f")
+        ids+="${rec##* }"$'\n'
+    done < "$tmp/staged.raw"
+    i=0
+    while read -r _ _ n; do
+        oversize "${n:-0}" "${names[$i]}"
+        i=$((i + 1))
+    done < <(printf '%s' "$ids" | g cat-file --batch-check)
+    [[ $i -eq ${#names[@]} ]] || fail "git could not measure the staged files in $label"
+    while IFS= read -r -d '' f; do
+        [[ -f "$top/$f" && ! -L "$top/$f" ]] && oversize "$(wc -c < "$top/$f")" "$f"
+    done < <(cat "$tmp/unstaged.names" "$tmp/untracked.names")
+    if [[ -n "$big" ]]; then
+        [[ -n "$size_skip" ]] ||
+            fail "$label commit may add a file over 10 MB: $big. Git history keeps it for good, so keep it out of git (.gitignore); where large files go is in repos/khe-meta/plans/large-file-store.md. A file from another session in this tree needs a worktree; to skip deliberately, prefix the commit with KHE_SIZE_SKIP=\"<reason>\" and tell the operator why"
+        size_skipped+=("$label: $big")
+    fi
 
     # A file name holding a newline is split here; its last part still carries
     # the real extension, so the split can only add code, never hide it.
@@ -719,12 +749,16 @@ gate() {
 }
 
 for d in "${dirs[@]}"; do gate "$d"; done
-# A skipped PR or plan rule is shown to the operator, not only to Claude.
+# A skipped PR, plan or size rule is shown to the operator, not only to Claude.
 msgs=()
-[[ ${#pr_skipped[@]} -gt 0 ]] &&
-    msgs+=("commit-gate: KHE_PR_SKIP (${pr_reason:-no reason given}): committing without a pull request on ${pr_skipped[*]}.")
-[[ ${#plan_skipped[@]} -gt 0 ]] &&
-    msgs+=("commit-gate: KHE_PLAN_SKIP (${plan_reason:-no reason given}): committing without a reviewed plan on ${plan_skipped[*]}.")
+skipped() {
+    local reason
+    reason="$(reason_of "$1")"
+    msgs+=("commit-gate: $1 (${reason:-no reason given}): committing $2.")
+}
+[[ ${#pr_skipped[@]} -gt 0 ]] && skipped KHE_PR_SKIP "without a pull request on ${pr_skipped[*]}"
+[[ ${#plan_skipped[@]} -gt 0 ]] && skipped KHE_PLAN_SKIP "without a reviewed plan on ${plan_skipped[*]}"
+[[ ${#size_skipped[@]} -gt 0 ]] && skipped KHE_SIZE_SKIP "a file over 10 MB in ${size_skipped[*]}"
 if [[ ${#msgs[@]} -gt 0 ]]; then
     jq -n --arg m "$(printf '%s\n' "${msgs[@]}")" '{systemMessage: ($m | rtrimstr("\n"))}'
 fi

@@ -91,7 +91,17 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    emergency; the gate passes the reason to the harness, which shows it to
    the operator in its own way (Claude Code as a message, Antigravity as a
    `force_ask`). It may stand beside `KHE_REVIEW_SKIP` in either order.
-5. **Personal data.** In every repo, the root included, unless
+5. **No file over 10 MB.** In every repo, private ones included, it refuses
+   a commit that may add or change a file over 10 MB (10,485,760 bytes):
+   staged ones by their size in the index, unstaged and untracked ones by
+   their size on disk, images and PDFs too. History keeps such a file for
+   good. An ignored file, a large file already in git that does not change
+   and a deleted one pass; a renamed one counts. It runs before the review
+   check. `KHE_SIZE_SKIP="<reason>" git commit ...` skips only this rule and
+   is shown to the operator like the PR skip. It sees one commit at a time,
+   so many files just under the line still add up, and not a file the same
+   call makes before it commits.
+6. **Personal data.** In every repo, the root included, unless
    `repos/repos.yaml` marks it `private: true`, the gate scans the lines the
    commit adds (staged, unstaged, untracked) and the message against the
    gitleaks patterns in `pii-rules.toml` (MAC, isikukood, phone, Estonian
