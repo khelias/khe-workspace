@@ -43,8 +43,10 @@ detail here.
    - read the project's `## Decisions` and tick them off part by part on the plate:
      scale, colours, rooms, joints, what was dropped;
    - a joint has fitted on a real part, at its full length and in the direction it prints;
+   - our own design or gift carries the KHE cube (khe-workshop `parts/khe-calendar/khe-cube.scad`), black,
+     under it or, on a thing that opens, inside: find it in the slice's layers;
    - after a failed print, name what was changed; the same file is not sent again.
-6. **Record** in the project: `project.json` (kind, state, `files` matching the
+6. **Record** in the project: `project.json` (kind, state, `logo`, `files` matching the
    printer's file name, source, licence, the slice in `slices/` and under `waiting`
    until it has printed, then deleted) and its README (designer, slots and colours, time, grams, changes,
    result under `## Decisions`). Write each slice's plate data with `python3
