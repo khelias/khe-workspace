@@ -16,7 +16,7 @@ repo has its own commands; this skill has what they share.
 | Studio stills and the drawing-to-makett film | khe-makett `AGENTS.md`, `scripts/stills.sh`, `scripts/film.sh` |
 | Relief maps in their palettes | the `relief-map` skill |
 | The 3D house's stills for the tablet | khe-home-assistant `docs/operational-notes.md`, "Tablet hero Cycles pictures" |
-| khe.ee's opening film | khe-sites `film/README.md` |
+| khe.ee's boxes, rooms and films | khe-sites `film/README.md`; the look they share: `DESIGN.md` "The lit world" |
 | A bedtime story as paper theatre | khe-bunny-tales `film/slowest-blink/README.md` |
 | Drawings from a building model (Bonsai) | khe-kavand `AGENTS.md` |
 
