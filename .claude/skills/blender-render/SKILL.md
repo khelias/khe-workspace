@@ -28,8 +28,8 @@ Start a new one from the nearest of these, not from an empty file.
   1920x1080 and 64 samples (paper scenes), about 25 s at 1480x924 and 64 samples
   (the house), half a minute at 1344x1008 and 128 samples (a makett).
 - **The desktop** (Windows, RTX 4080) is for a film that would take the laptop many hours.
-  Measured there on 2026-12-22, with OptiX: 0.8 to 1.7 s a frame at 1920x1080 and 64 samples
-  over the first 440 frames of the paper film; its later scenes were not timed. A Claude
+  Measured there on 2026-12-22, with OptiX: 0.9 to 2.3 s a frame at 1920x1080 and 64 samples,
+  3.5 hours for the paper film's 7626 frames. A Claude
   session on the desktop runs the render itself. A session elsewhere cannot reach it: the
   operator opens one there, or gets a zip with one `.cmd`, like khe-bunny-tales' `ALUSTA.cmd`.
 - Not agent-vm.
@@ -67,6 +67,10 @@ On the desktop the program is `"/c/Program Files/Blender Foundation/Blender 5.3/
 - **Look at the frames in a row afterwards.** With `use_persistent_data` a long run lost the
   back walls of some boxes, while the same frames drawn alone were right. Turn it off, or draw
   the bad frames again from a fresh start.
+- Two cut-outs that overlap in one plane flicker black: give each its own depth. Search the frames
+  for black patches, and compare each with the one before it for jumps.
+- Look at a frame out of the finished video, not only at the pictures it was made from: Blender's
+  sequencer does not scale a picture to the video's size, it cuts the edges off.
 - The first frame with motion blur waits while the GPU code compiles; that is not a hang.
 
 ## Colour
