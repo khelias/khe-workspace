@@ -65,10 +65,10 @@ scripts/workspace.sh clone
 `scripts/workspace.sh status` shows each repo's branch and dirty state;
 `pull` fast-forwards the clean ones, and `sync`, which every session start
 runs, does so for the repos on `main` and only reports this folder's own
-updates. Apart from this workspace's own memory
-folder, which the session start keeps the same on the laptop and agent-vm,
-nothing outside this folder is touched, so `~/.claude/` and `~/.codex/` keep
-serving other projects.
+updates. Apart from this workspace's own memory folder, which the session
+start keeps the same on the laptop and agent-vm, and Blender's day-old cache
+files, which it deletes on a Mac, nothing outside this folder is touched, so
+`~/.claude/` and `~/.codex/` keep serving other projects.
 
 ## More
 

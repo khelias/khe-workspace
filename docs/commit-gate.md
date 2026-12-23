@@ -178,6 +178,9 @@ seen. That is why a session never commits or pushes on docker-vm.
   syncs this workspace's memory with agent-vm (`scripts/memory-sync.py`); a
   `memory sync:` line names the notes that came from agent-vm, a note that
   differed on both machines or a sync that stopped.
+- On a Mac it also runs `scripts/disk-care.sh`, which deletes the Metal
+  archives Blender leaves in the user's cache folder for each run once they
+  are a day old, and prints a `Disk:` line when under 20 GB is free.
 - A Claude Code turn cut by an API error leaves a line: the `StopFailure`
   hook `.claude/hooks/stop-failure.sh` (async, never blocks) appends the UTC
   time, session id, error (`rate_limit` for the usage limit) and transcript
