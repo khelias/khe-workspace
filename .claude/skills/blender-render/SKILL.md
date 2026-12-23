@@ -69,6 +69,8 @@ On the desktop the program is `"/c/Program Files/Blender Foundation/Blender 5.3/
   the bad frames again from a fresh start.
 - Two cut-outs that overlap in one plane flicker black: give each its own depth. Search the frames
   for black patches, and compare each with the one before it for jumps.
+- A puppet moved on every other frame trembles when the camera follows it on every frame: in a
+  shot where the camera walks along, move both on every frame.
 - Look at a frame out of the finished video, not only at the pictures it was made from: Blender's
   sequencer does not scale a picture to the video's size, it cuts the edges off.
 - The first frame with motion blur waits while the GPU code compiles; that is not a hang.
