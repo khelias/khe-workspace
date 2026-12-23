@@ -19,8 +19,18 @@ repo has its own commands; this skill has what they share.
 | khe.ee's boxes, rooms and films | khe-sites `film/README.md`; the look they share: `DESIGN.md` "The lit world" |
 | A bedtime story as paper theatre | khe-bunny-tales `film/slowest-blink/README.md` |
 | Drawings from a building model (Bonsai) | khe-kavand `AGENTS.md` |
+| Nupukas' scenes, things and living animals | khe-study `art/README.md` |
+| AI Seiklus' table | khe-ai-adventure `art/README.md` |
+| The workshop's shelf and game pieces | khe-workshop `scripts/blender_parts.py` |
 
 Start a new one from the nearest of these, not from an empty file.
+
+**The lit toy world has one kit**, khe-sites `film/kit.py`: colours and materials, solids, cut-outs,
+text, STLs, lamps, movement, the GPU and the render. khe-study, khe-ai-adventure and khe-workshop import it
+from the khe-sites checkout beside them, and a new picture in that look does too. Write a helper
+of your own only for what it lacks. It is not pinned, and a changed helper changes the others' pictures only
+when they are drawn again: add a function or an argument with a default, and leave what is there as it is.
+Paper theatre, the house's baked light and the makett's studio light are other looks with code of their own.
 
 ## Which machine
 
