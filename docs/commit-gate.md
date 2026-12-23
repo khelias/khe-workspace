@@ -17,6 +17,10 @@ is for changing the hooks or understanding a refusal, not for daily work.
   Git Bash on Windows.
   It needs `jq`; without it, or without a readable command in the hook
   payload, every call is blocked.
+- It has ten minutes for a call, `check:` included (`timeout` in
+  `.claude/settings.json` and `.agents/hooks.json`). Past that Claude Code blocks
+  the commit, while Antigravity's docs say a timed-out hook does not block.
+  The check's processes may run on: let them end before trying again.
 - On the laptop it runs `check:` on nvm's default Node and Homebrew's tools,
   because the desktop app hands the hooks and the Bash tool a PATH with
   every nvm version, oldest first, and `/usr/bin` (macOS's python3 3.9)

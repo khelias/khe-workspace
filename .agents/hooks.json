@@ -16,7 +16,7 @@
           {
             "type": "command",
             "command": "./hooks/commit-gate-adapter.sh",
-            "timeout": 300
+            "timeout": 600
           }
         ]
       }
