@@ -69,10 +69,10 @@ repos:
   - name: khe-ai-adventure
     url: https://github.com/khelias/khe-ai-adventure.git
     check: npm run -s lint && npx tsc -b && npm run -s test:unit
-    description: "AI-narrated pass-the-phone party game for three to six players, with a guarded provider proxy"
+    description: "Party game for three to six players with an AI judge, on a phone each or one phone passed round"
     visibility: public
     homepage: https://games.khe.ee/adventure/
-    topics: ai-game,claude,gemini,llm,react,typescript,vite
+    topics: ai-game,claude,llm,react,typescript,vite
   - name: khe-trips
     url: https://github.com/khelias/khe-trips.git
     private: true
