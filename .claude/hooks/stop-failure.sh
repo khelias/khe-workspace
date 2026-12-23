@@ -1,7 +1,7 @@
 #!/bin/bash
 # StopFailure: an API error (the usage limit among them) ended a turn. Append
 # "<UTC time> <session id> <error> <transcript path>" to the main checkout's
-# .claude/state/stop-failures.log, so `next` can say which sessions were cut.
+# .claude/state/stop-failures.log, a record of cut turns across both instances.
 # The trim to 200 lines waits for 400, so its unlocked rewrite is rare.
 # Never blocks: always exits 0.
 

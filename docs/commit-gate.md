@@ -182,7 +182,8 @@ seen. That is why a session never commits or pushes on docker-vm.
   hook `.claude/hooks/stop-failure.sh` (async, never blocks) appends the UTC
   time, session id, error (`rate_limit` for the usage limit) and transcript
   path to the main checkout's gitignored `.claude/state/stop-failures.log`,
-  trimmed to 200 lines; `next` reports the last day's.
+  trimmed to 200 lines. It covers both instances; `next` reads how a
+  session ended with `scripts/session-ends.py`, of its own instance only.
 - A `PreToolUse` hook on the question card,
   `.claude/hooks/question-language.py`, refuses a card with a question or an
   option description in English; it passes what it cannot read.
