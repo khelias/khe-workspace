@@ -67,8 +67,8 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
    the CFS can hold. Look at it (marks whole, streets continuous, buildings on the
    ground), then send it by SendUserFile; the operator picks.
 5. **The project**: `project.json` with `kind` `gift`, the README's decisions, the
-   spec as `map.json`, its card when a print exists. The KHE cube goes on the back, as a
-   part of its own, before the slice (`print-toy` step 5; the latest map project's README has how).
+   spec as `map.json`, its card when a print exists. The KHE cube and `khe.ee` go on the back, as a
+   part of their own, before the slice (`print-toy` step 5; the latest map project's README has how).
 6. **Slice** the parts in `build/maps/<id>/stl/` with khe-meta
    `house/k2-printer/k2_slice.py <parts...> --out <dir> --parts --layout <one
    position at 0, 0> --no-brim --filaments 4 --filament-ids <each part's slot>
