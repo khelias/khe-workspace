@@ -45,7 +45,7 @@ detail here.
      scale, colours, rooms, joints, what was dropped;
    - a joint has fitted on a real part, at its full length and in the direction it prints;
    - our own design or gift carries the KHE cube (khe-workshop `parts/khe-calendar/khe-cube.scad`) and beside
-     it the address, `khe.ee`, both black, under it or, on a thing that opens, inside: find both in the slice's
+     it the name `KHE.ee`, both black, under it or, on a thing that opens, inside: find both in the slice's
      layers, the letters readable at the size they print;
    - after a failed print, name what was changed; the same file is not sent again.
 6. **Record** in the project: `project.json` (kind, state, `logo`, `files` matching the
