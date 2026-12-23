@@ -73,6 +73,10 @@ On the desktop the program is `"/c/Program Files/Blender Foundation/Blender 5.3/
   shot where the camera walks along, move both on every frame.
 - Look at a frame out of the finished video, not only at the pictures it was made from: Blender's
   sequencer does not scale a picture to the video's size, it cuts the edges off.
+- **Many objects cost more than many pixels.** With 3700 objects a frame took 8 s whatever its
+  size, the GPU at 22%. `children` looks through every object on each call, so look the parts up
+  once a scene; and join what stands still (khe-bunny-tales `film/home-alone/film.py`,
+  `known_kin` and `joined`): 2.8 s.
 - The first frame with motion blur waits while the GPU code compiles; that is not a hang.
 
 ## Colour
