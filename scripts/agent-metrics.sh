@@ -20,7 +20,8 @@
 #     median total per plan, the lines with `plan -` and the unpriced rows.
 # --json prints the counts alone as one JSON object, the snapshot that
 # khe-architecture's metrics/agent-loop.json holds (estate ADR-044): no plan
-# names, shas or paths, and no cost (estate ADR-044 lists its keys).
+# names, shas or paths, and no cost, which scripts/agent-cost.py writes apart
+# (estate ADR-044 lists the keys of both).
 # Shas come from the plan's **Status:** line as `<repo> \`<sha>\`` pairs.
 # Read-only. Run it outside the sandbox: it calls gh and reads remote refs,
 # which sandboxed git may not see. Fetch the repos first for current numbers.
