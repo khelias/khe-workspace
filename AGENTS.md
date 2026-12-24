@@ -96,9 +96,9 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   hardware or prints give before proposing money, a weekend or a new print.
 - **Ask when people actually do the thing before optimising timing.** Pin down
   the moment that matters, not the whole window.
-- **Look for what exists before planning or building**: our earlier work (docs,
-  git, plans, transcripts), then ready-made tools. Try the best one; our own
-  code only fills what it lacks, and the plan says what was found.
+- **Look for what exists first**: earlier work, then ready-made tools; our code
+  only fills the gap. Count what a choice adds to the whole estate: a program or
+  a hand step for each product means looking for a shared way first.
 - **Prefer the current stable version; write longer plans to a file.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
