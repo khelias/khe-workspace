@@ -47,6 +47,9 @@ detail here.
    - our own design or gift carries the KHE cube (khe-workshop `parts/khe-calendar/khe-cube.scad`) and beside
      it the name `KHE.ee`, both black, under it or, on a thing that opens, inside: find both in the slice's
      layers, the letters readable at the size they print;
+   - its paper (rules, cards, a leaflet) carries both too, the cube in colour from khe-ui `src/mark.svg`, at the
+     top of the first page. A game gets its rules as one A4 PDF in Estonian, made from source kept in the
+     project (`projects/tuulik/source/rules/` is the example);
    - after a failed print, name what was changed; the same file is not sent again.
 6. **Record** in the project: `project.json` (kind, state, `logo`, `files` matching the
    printer's file name, source, licence, the slice in `slices/`, put in the print
