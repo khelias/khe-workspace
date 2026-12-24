@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Runs the code-review skill on the current diff at the level the caller names (default medium) and returns the findings unapplied. Use for the review before a commit, always on a session that is not opus, with the repo path and level in the prompt and no model parameter.
+description: Runs the code-review skill on the current diff at the level the caller names (default medium) and returns the findings unapplied. Use for the review before every code commit, whatever model wrote the code, with the repo path and level in the prompt and no model parameter.
 model: opus
 disallowedTools: Edit, Write, NotebookEdit
 ---

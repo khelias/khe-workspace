@@ -11,11 +11,11 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   reviewed by `plan-reviewer` (the gate wants one for a large commit);
   **execute** its `/goal` line, **checked against the plan** by `plan-checker`.
 - **Review** every code change (not docs-only) before committing: `/simplify`,
-  then `/code-review` medium (`high` if risky or public; via `code-reviewer` off
-  opus); add `/security-review` via `security-reviewer`, whose report does not
-  end the turn, for an internet-facing surface (the adventure proxy, nginx,
-  Cloudflare or tunnel config, GitHub Actions workflows) or the commit gate.
-  Verify, fix and name dropped findings.
+  then the `code-reviewer` agent at medium (`high` if risky or public), never
+  the session that wrote it; add `/security-review` via `security-reviewer`,
+  whose report does not end the turn, for an internet-facing surface (adventure
+  proxy, nginx, Cloudflare or tunnel config, GitHub Actions workflows) or the
+  commit gate. Verify, fix and name dropped findings.
 - **See it working** (UI: in the browser pane); **close out** with
   `retro`; `agent-metrics` weekly; `docs-standard` for READMEs and docs.
 - **Ask with the question card** (recommended first) a bounded choice that
