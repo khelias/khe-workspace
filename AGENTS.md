@@ -11,9 +11,9 @@ addresses and all else identifying stay there, never in a public repo.
 
 - Conversation in Estonian; code, names, comments, commits and docs in English.
   User-facing strings: correct Estonian, not machine-translated (unsure: ask).
-- Terse for routine work, reasoning for decisions: the operator learns from it.
-  No AI tells: emoji, em-dashes (use a hyphen or comma), bloated openings or
-  closings, headers, tables or lists on simple answers.
+- An answer is at most five sentences, read on a phone: the result, a decision's
+  reason, what the operator must do. More goes in a file, only when asked. No AI
+  tells: emoji, em-dashes (use a hyphen or comma), headers, tables or lists.
 
 ## Who runs what
 
