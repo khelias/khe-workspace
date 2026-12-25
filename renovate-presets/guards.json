@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Opt-outs from automerge. Always last in extends.",
+  "packageRules": [
+    {
+      "description": "@khelias/ui is never automerged: each header release is reviewed per app (estate ADR-014).",
+      "matchPackageNames": [
+        "@khelias/ui"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "The image scanner is itself the supply-chain risk it guards against (estate ADR-008): never automerged, a release waits a week.",
+      "matchPackageNames": [
+        "anchore/grype",
+        "ghcr.io/anchore/grype"
+      ],
+      "minimumReleaseAge": "7 days",
+      "automerge": false
+    },
+    {
+      "description": "claude-code-action runs with a token: moved by hand.",
+      "matchPackageNames": [
+        "anthropics/claude-code-action"
+      ],
+      "minimumReleaseAge": "3 days",
+      "automerge": false
+    },
+    {
+      "description": "khe-homelab's shared workflows are pinned to a commit and moved by hand: every commit there would raise an update (estate ADR-001).",
+      "matchPackageNames": [
+        "khelias/khe-homelab"
+      ],
+      "enabled": false
+    }
+  ]
+}

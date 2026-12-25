@@ -1,0 +1,57 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "npm apps: stable patch and minor automerge after three days; lock file maintenance monthly, by hand.",
+  "extends": [
+    "github>khelias/khe-workspace//renovate-presets/base.json",
+    "security:minimumReleaseAgeNpm"
+  ],
+  "packageRules": [
+    {
+      "description": "Automerge npm patch updates for stable packages",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "matchCurrentVersion": ">= 1.0.0",
+      "automerge": true
+    },
+    {
+      "description": "Automerge npm minor updates for stable packages",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies",
+        "dependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchCurrentVersion": ">= 1.0.0",
+      "automerge": true
+    },
+    {
+      "description": "Automerge 0.x patch updates, devDependencies only. The two rules above require >= 1.0.0, which silently excluded every pre-1.0 package and left green PRs sitting open for weeks. Pre-1.0 patch bumps can still break, so runtime dependencies stay manual; dev tooling that breaks fails loudly in CI.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "matchCurrentVersion": "< 1.0.0",
+      "automerge": true
+    }
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false,
+    "schedule": [
+      "* * 1-7 * 0,6"
+    ]
+  }
+}

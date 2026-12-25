@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Every KHE repo: weekends, majors behind the dashboard, Actions, digests and pins automerge.",
+  "extends": [
+    "config:recommended"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "timezone": "Europe/Tallinn",
+  "schedule": [
+    "* * * * 0,6"
+  ],
+  "prConcurrentLimit": 5,
+  "pinDigests": true,
+  "platformAutomerge": true,
+  "packageRules": [
+    {
+      "description": "Major updates need manual review",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true,
+      "labels": [
+        "dependencies",
+        "breaking"
+      ]
+    },
+    {
+      "description": "Automerge GitHub Actions non-major updates",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Automerge digest and pin updates",
+      "matchUpdateTypes": [
+        "digest",
+        "pin"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Actions releases wait three days. Pins have no release date and are left out.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "minimumReleaseAge": "3 days"
+    }
+  ]
+}

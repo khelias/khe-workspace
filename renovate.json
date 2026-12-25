@@ -1,38 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
-  "labels": ["dependencies"],
-  "timezone": "Europe/Tallinn",
-  "schedule": ["every weekend"],
-  "dependencyDashboard": {
-    "enabled": true
-  },
-  "prConcurrentLimit": 5,
-  "pinDigests": true,
-  "platformAutomerge": true,
-  "packageRules": [
-    {
-      "description": "Major updates need manual review",
-      "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
-      "labels": ["dependencies", "breaking"]
-    },
-    {
-      "description": "Automerge GitHub Actions non-major updates",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
-    },
-    {
-      "description": "Automerge digest and pin updates",
-      "matchUpdateTypes": ["digest", "pin"],
-      "automerge": true
-    },
-    {
-      "description": "Actions releases wait three days. Pins have no release date and are left out.",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["major", "minor", "patch", "digest"],
-      "minimumReleaseAge": "3 days"
-    }
+  "extends": [
+    "github>khelias/khe-workspace//renovate-presets/base.json",
+    "github>khelias/khe-workspace//renovate-presets/guards.json"
   ]
 }
