@@ -47,6 +47,13 @@ push.
    plans' `**Cost:**` lines summed per bucket, of which the page shows only
    the shares and the median.
 
+6. On the laptop only, count the week's players of Over the Edge: in
+   `repos/khe-meta`, after `git pull --ff-only`, unsandboxed,
+   `GRAFANA_URL=<the address in khe-homelab scripts/mcp-grafana.sh> python3 -B
+   ../khe-homelab/scripts/players.py --csv
+   plans/research/over-the-edge-first-players/players.csv`, then commit that
+   file and push. Once a week: it adds a row each time it runs.
+
 The closing message says whether a count changed and what was pushed,
 quotes the Cost section, and names the review skip and its reason, as
 `AGENTS.md` "Workspace hooks" asks.
