@@ -537,7 +537,8 @@ gate() {
             echo "commit-gate: personal data in what this commit adds to $label; commit blocked."
             printf '%s\n' "$@"
             echo "Remove it, or if it is a false positive add an allowlist entry with a reason"
-            echo "to .claude/hooks/pii-rules.toml. Values are redacted here on purpose."
+            echo "to .claude/hooks/pii-rules.toml, or for a folder of one repo a line in"
+            echo "pii-paths.conf beside it, which the operator approves. Values are redacted here on purpose."
         } >&2
         exit 2
     }
@@ -672,11 +673,29 @@ gate() {
                 n && /^\+\+\+ / && !ln { next }
                 n && /^\+/ { print substr($0, 2) > out; print ln > map; ln++ }
             ' "$1"
-            local i=0 f
+            local i=0 f blocks
             while IFS= read -r -d '' f; do
                 i=$((i + 1))
                 printf '%s' "$f" > "$tmp/$3$i.name"
             done < "$2"
+            # A file turned into a link is two blocks under one name, so the names
+            # after it are one off: good enough to print, not to except a rule by.
+            blocks="$(grep -acE '^diff --(git|cc|combined) ' "$1")"
+            [[ "$blocks" == "$i" ]] || names_match=
+        }
+
+        names_match=1
+        # A rule excepted in one folder of one repo, by pii-paths.conf beside the
+        # rules. gitleaks reads stdin and sees no path, so its own allowlists
+        # cannot say this. No file, or a line of another shape, excepts nothing.
+        excepted() {
+            [[ -n "$names_match" && -f "$root/.claude/hooks/pii-paths.conf" ]] || return 1
+            # Through the environment: awk -v would read a backslash in a file name.
+            repo="$name" rule="$1" file="$2" awk '
+                BEGIN { repo = ENVIRON["repo"]; rule = ENVIRON["rule"]; file = ENVIRON["file"] }
+                /^#/ || NF < 4 { next }
+                $1 == repo && $2 == rule && $3 ~ /[^\/]\/$/ && index(file, $3) == 1 { ok = 1 }
+                END { exit !ok }' "$root/.claude/hooks/pii-paths.conf"
         }
 
         split_diff "$tmp/staged.diff" "$tmp/staged.names" s
@@ -718,11 +737,13 @@ gate() {
                 --exit-code 3 --report-format json --report-path "$chunk.json" < "$chunk") 2> "$chunk.err"
             rc=$?
             if [[ $rc -eq 3 ]]; then
-                n=${#found[@]}
+                n=0
                 while IFS=$'\t' read -r rule idx; do
+                    n=$((n + 1))
+                    excepted "$rule" "$(cat "$chunk.name")" && continue
                     found+=("  $(cat "$chunk.name") line $(sed -n "${idx}p" "$chunk.lines"): $rule")
                 done < <(jq -r '.[] | [.RuleID, .StartLine] | @tsv' "$chunk.json" 2>/dev/null)
-                [[ ${#found[@]} -gt $n ]] || found+=("  $(cat "$chunk.name"): a finding the report did not name")
+                [[ $n -gt 0 ]] || found+=("  $(cat "$chunk.name"): a finding the report did not name")
             elif [[ $rc -ne 0 ]]; then
                 {
                     echo "commit-gate: .claude/hooks/pii-rules.toml failed to load (gitleaks exit $rc); commit blocked."

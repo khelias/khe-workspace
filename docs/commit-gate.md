@@ -115,7 +115,9 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    addresses are not caught and stay a judgement call. Commits made by
    merge, cherry-pick, revert or rebase are not scanned, and a same-call
    `git add -f` is refused: force-add first, then commit. A false positive
-   gets an allowlist entry with a reason in `pii-rules.toml`. A missing
+   gets an allowlist entry with a reason in `pii-rules.toml`, or, for
+   invented data in one folder of one repo, a line in `pii-paths.conf` that
+   the operator has approved. A missing
    gitleaks, a missing or broken rules file, or a file git cannot read
    blocks the commit, and so does a scan that gets no temporary directory
    or whose repo git cannot list the changes of.

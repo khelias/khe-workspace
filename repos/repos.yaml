@@ -81,6 +81,13 @@ repos:
     visibility: private
     homepage: https://khe.ee/trips/
     topics: maps,react,travel,trip-planner,typescript
+  - name: khe-retk
+    url: https://github.com/khelias/khe-retk.git
+    check: npm run -s lint && npm run -s typecheck && npm test --silent && npm run -s demo:build && python3 -B "$(git rev-parse --path-format=absolute --git-common-dir)/../../khe-trips/family/public-scan/scan.py" --repo . --site output/demo/site && npm run -s test:e2e
+    description: "retk, a family trip atlas read from the trip planner TREK, with a demo of invented trips"
+    visibility: private
+    homepage: https://khe.ee/trips/
+    topics: maps,react,travel,trip-planner,typescript
   - name: khe-albums
     url: https://github.com/khelias/khe-albums.git
     check: v=.venv/Scripts; [ -d $v ] || v=.venv/bin; $v/ruff check . && $v/ruff format --check . && $v/mypy && $v/python -m pytest -q && npm run -s check

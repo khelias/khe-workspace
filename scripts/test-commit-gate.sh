@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests two rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
+# Tests three rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
 # that may add more than 200 code lines needs a reviewed plan named in the
-# session, and one that may add a file over 10 MB is refused. Fixture repos in
+# session, and one that may add a file over 10 MB is refused, and
+# pii-paths.conf excepts a personal-data rule in one folder of one repo. Fixture repos in
 # a temporary workspace, synthetic transcripts.
 #   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
 # The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
@@ -46,6 +47,11 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
     echo "    private: true"
     echo "    plan_gate: false"
     echo "    check: true"
+    for n in demo demo2; do
+        echo "  - name: $n"
+        echo "    url: https://example.invalid/$n.git"
+        echo "    check: true"
+    done
 } > "$ws/repos/repos.yaml"
 
 next=0
@@ -179,6 +185,43 @@ check "removing a large file passes" 0 "$r" "git commit -m x" "$reviewed"
 repo; oid="$(big /dev/stdout | git -C "$r" hash-object -w --stdin)"
 printf '100644 %s 0\to\314\203.png\0' "$oid" | git -C "$r" update-index -z --index-info
 check "a decomposed name only in the index is blocked" 2 "$r" "git commit -m x" "$reviewed" "over 10 MB"
+
+# pii-paths.conf. The values are put together here, so this file does not hold one.
+printf -v pair '%s.%s, %s.%s' 59 44441 24 77771
+printf -v mac 'aa:bb:%s:dd:ee:ff' cc
+paths="$ws/.claude/hooks/pii-paths.conf"
+printf 'demo ee-gps-pair content/demo/ invented\n' > "$paths"
+# planted <repo> <file> <text>: sets r to a repo with the text in a staged file.
+planted() { repo "$1"; mkdir -p "$(dirname "$r/$2")"; printf '%s\n' "$3" > "$r/$2"; git -C "$r" add -- "$2"; }
+planted demo content/demo/a.json "$pair"
+check "an excepted rule passes in its folder" 0 "$r" "git commit -m x" "$reviewed"
+check "but not in the commit message" 2 "$r" "git commit -m 'at $pair'" "$reviewed" "ee-gps-pair"
+printf '%s\n' "$mac" >> "$r/content/demo/a.json"
+check "another rule in that file is still blocked" 2 "$r" "git commit -m x" "$reviewed" "mac-address"
+printf '%s\n' "$pair" > "$r/content/demo/a.json"
+for f in a.json content/demo.json content/demo2/a.json x/content/demo/a.json; do
+    mkdir -p "$(dirname "$r/$f")"; printf '%s\n' "$pair" > "$r/$f"
+    check "the rule holds in $f" 2 "$r" "git commit -m x" "$reviewed" "$f line 1: ee-gps-pair"
+    rm "$r/$f"
+done
+f='\143ontent/demo/a.json'; mkdir -p "$r/${f%/*}"; printf '%s\n' "$pair" > "$r/$f"
+check "the rule holds in a folder spelled with an escape" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+rm "$r/$f"
+planted demo content/a.md one; printf 'one\n' > "$r/content/b.md"; mkdir -p "$r/content/demo"; printf 'one\n' > "$r/content/demo/z.md"
+git -C "$r" add content && git -C "$r" commit -q -m files
+rm "$r/content/a.md"; ln -s b.md "$r/content/a.md"; printf '%s\n' "$pair" >> "$r/content/b.md"; printf 'two\n' >> "$r/content/demo/z.md"
+check "a file turned into a link excepts no file after it" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+git -C "$r" add content
+check "staged too" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+planted demo2 content/demo/a.json "$pair"
+check "and in another repo" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+planted demo content/demo/c.json "$pair"
+for line in 'demo ee-gps-pair content/demo/' 'demo ee-gps-pair / everything' 'demo ee-gps-pair content/demo no slash' '# demo ee-gps-pair content/demo/ x' ''; do
+    printf '%s\n' "$line" > "$paths"
+    check "no exception from '$line'" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+done
+rm "$paths"
+check "nor without the file" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
 echo "all passed"
