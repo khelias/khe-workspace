@@ -19,7 +19,7 @@ repo has its own commands; this skill has what they share.
 | khe.ee's boxes, rooms and films | khe-sites `film/README.md`; the look they share: `DESIGN.md` "The lit world" |
 | A bedtime story as paper theatre | khe-bunny-tales `film/slowest-blink/README.md` |
 | Drawings from a building model (Bonsai) | khe-kavand `AGENTS.md` |
-| Nupukas' scenes, things and living animals | khe-study `art/README.md` |
+| Lallipall's scenes, things, living animals and the ball himself | khe-study `art/README.md` |
 | AI Seiklus' table | khe-ai-adventure `art/README.md` |
 | The workshop's shelf and game pieces | khe-workshop `scripts/blender_parts.py` |
 
