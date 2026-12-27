@@ -27,9 +27,10 @@ chain in run order, cleanup included, split only for a check
 - On docker-vm the agent runs `docker-vm-agent <verb>` (`help` lists them),
   never ssh as `khe`; root work there is git and a deploy, or a handover `ssh -t
   khe@docker-vm "..."` (khe-homelab `AGENTS.md` "Access and operations").
-- Kept with the operator in every session: fetching secrets, a workflow diff
-  that widens permissions, secrets or runner access (others go after a security
-  review), approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
+- Kept with the operator in every session: fetching or setting secrets, `gh api`
+  writes, a repo's deletion or visibility, a workflow diff that widens
+  permissions, secrets or runner access (others go after a security review),
+  approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
 - All harnesses share each repo's tree: `git status` before the first edit; on
   others' changes use a `repos/<name>` worktree, its dependencies installed.
 - Commit freely; right before a push `git fetch`, check it is not behind;
@@ -73,8 +74,7 @@ push. In full: [docs/commit-gate.md](docs/commit-gate.md).
   `KHE_CARD_SKIP`, `KHE_PLAN_SKIP`, `KHE_SIZE_SKIP="<reason>"`: tell why.
 - **`pr: true` repos stay off `main`**: `git switch -c <branch>` as its own call
   first; `KHE_PR_SKIP="<reason>"` for an emergency. Stage by path, a khe-meta
-  plan file in its own commit; `cd` first or `git -C`. Force pushes, admin
-  merges and skipped hooks are refused.
+  plan file in its own commit; `cd` first or `git -C`.
 - **Personal data is scanned** in every repo not marked `private: true`, by
   pattern only: names, street addresses and merge, cherry-pick, revert or rebase
   commits are not caught, so judge those yourself.
