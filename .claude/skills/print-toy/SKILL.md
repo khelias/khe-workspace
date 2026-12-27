@@ -50,7 +50,10 @@ detail here.
    - its paper (rules, cards, a leaflet) carries both too, the cube in colour from khe-ui `src/mark.svg`, at the
      top of the first page. A game gets its rules as one A4 PDF in Estonian, made from source kept in the
      project (`projects/tuulik/source/rules/` is the example);
-   - after a failed print, name what was changed; the same file is not sent again.
+   - after a failed print, name what was changed; the same file is not sent again;
+   - a slice from an earlier session: search the sessions for its project since it was cut and say what was decided last,
+     since the queue may be older than that (2026-12-27: a strip turned down three days before was printed);
+   - a print turned down or changed leaves `waiting`, with a dated line under `## Decisions`, at once, before the next question.
 6. **Record** in the project: `project.json` (kind, state, `logo`, `files` matching the
    printer's file name, source, licence, the slice in `slices/`, put in the print
    store (`scripts/prints.py put`), and under `waiting` until it has printed, then
