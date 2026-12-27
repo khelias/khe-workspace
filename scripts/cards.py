@@ -3,9 +3,14 @@
 whose turn it is (estate ADR-057). A plan says how; its card says where it
 stands. This file is the only home of the label names.
 
-  cards.py new "<title>" --first "<what is wanted, how long>" [--repo <name>]...
-           [--plan <name>] [--parent <n>] [--step "<text>"]... [--text "<more>"]
-           [--blocked-by <n>]... [--agent] [--yours]
+  cards.py new "<title>" --first "<the next thing to do, how long>" --why "<why>"
+           --done-when "<what is true when it is finished>" [--mine "<operator's step>"]...
+           [--step "<agent's step>"]... [--text "<files, links, facts for the agent>"]
+           [--plan <name>] [--repo <name>]... [--parent <n>] [--blocked-by <n>]... [--agent] [--yours]
+  cards.py write <n> [--first] [--why] [--mine]... [--step]... [--done-when] [--text]
+                                         new text for the parts named, the rest stays, --text
+                                         is added; "[x] <step>" is a step already done.
+                                         --first also replaces the line `stop` would bring back
   cards.py start <n> <laptop|agent-vm|windows> <repo>... [--anyway "<why>"]
                                          an agent works on it now
   cards.py tick <n> <step number>...
@@ -13,12 +18,16 @@ stands. This file is the only home of the label names.
   cards.py yours <n> "<what the operator does, how long>"
   cards.py review <n> "<what to look at>"
   cards.py pause <n> "<until what>"
+  cards.py wait <n> <YYYY-MM-DD>         off the lists until that day, then back as it was
+  cards.py wake                          brings back the cards whose day has come (session start runs it)
   cards.py stop <n>                      back to the queue, or a dead session's card cleared
   cards.py done <n> [--anyway "<why with steps left>"] [--dropped]
   cards.py list | running | check | gate | labels
 
-Title and first line are plain Estonian, since the operator reads them on the
-phone. Agent and operator share an account, so progress goes in the body and a
+A card has one form: the next thing to do, then Miks, Sinu sammud, Agendi
+sammud, Valmis kui and Seis, a part with nothing to say left out, and what only
+an agent needs folded under Agendile. `tick` counts the steps from the top.
+All but the fold is plain Estonian, since the operator reads it on the phone. Agent and operator share an account, so progress goes in the body and a
 comment is always the operator's word. Only the operator adds NIGHT.
 
 Needs gh signed in; on the Mac run it outside the sandbox. Exit 0 done,
@@ -43,6 +52,7 @@ QUIET_HOURS = 6
 REVIEW_DAYS = 7
 GH_SECONDS = 5
 MAX_LINES = 20
+FIRST_LENGTH = 120
 
 RUNNING, REVIEW, PAUSED = "töös", "vaata üle", "pausil"
 AGENT, NIGHT = "agent saab ise", "öösel"
@@ -58,13 +68,21 @@ REPO_COLOUR = "EDEDED"
 
 PLAN_URL = f"https://github.com/{REPO}/blob/main/plans/"
 PLAN_RE = re.compile(re.escape(f"[Plaan]({PLAN_URL}") + r"([A-Za-z0-9_-][A-Za-z0-9._-]*)\.md")
+HEADS = (("why", "Miks"), ("mine", "Sinu sammud"), ("step", "Agendi sammud"), ("done_when", "Valmis, kui"))
+STEPS = ("mine", "step")
+FOLD = "<details><summary>Agendile</summary>"
+FOLD_RE = re.compile(rf"\n*{FOLD}\n\n(.*)\n\n</details>", re.S)
+NOTE_HEAD, WORK, WAIT = "### Seis", "**Töös:**", "**Alates:**"
 BLOCK_RE = re.compile(r"\n*<!-- seis -->\n(.*?)\n<!-- /seis -->", re.S)
 WORK_RE = re.compile(
-    r"^\*\*Töös:\*\* (laptop|agent-vm|windows) (\d{4}-\d{2}-\d{2})((?: [a-z0-9-]{1,40})+)$", re.M
+    rf"^{re.escape(WORK)} (laptop|agent-vm|windows) (\d{{4}}-\d{{2}}-\d{{2}})((?: [a-z0-9-]{{1,40}})+)$", re.M
 )
+WAIT_RE = re.compile(rf"^{re.escape(WAIT)} (\d{{4}}-\d{{2}}-\d{{2}})( sinu kord| vaata üle)?$", re.M)
 STEP_RE = re.compile(r"^- \[( |x)\] (.*)$", re.M)
 STATUS_RE = re.compile(r"^(?:- )?\**Status:?\**:?[ \t]*(\w*)", re.M | re.I)
-WISH = "**Töö:** "
+# How a wish was kept until 2026-12-28; a machine with the old tool still writes it.
+OLD_WISH_RE = re.compile(r"\A(.*)\n\n\*\*Töö:\*\* (.*)$", re.M)
+WISH_RE = re.compile(r"\A.*\n<!-- töö: (.*) -->\n")
 # GraphQL and not `gh issue --json`, whose blockedBy needs a gh newer than Debian's.
 FIELDS = """number title body state updatedAt labels(first: 50) { nodes { name } }
   assignees(first: 10) { nodes { login } } blockedBy(first: 50) { nodes { number state } }"""
@@ -133,11 +151,16 @@ def query(text, **variables):
     return found
 
 
+def block_of(body):
+    found = BLOCK_RE.search(body)
+    return found.group(1) if found else ""
+
+
 class Card:
     def __init__(self, raw):
         self.number = raw["number"]
         self.title = raw["title"]
-        self.body = (raw.get("body") or "").replace("\r\n", "\n")
+        self.body = OLD_WISH_RE.sub(r"\1\n<!-- töö: \2 -->", (raw.get("body") or "").replace("\r\n", "\n"))
         self.labels = [label["name"] for label in raw["labels"]["nodes"]]
         self.yours = any(a["login"] == OPERATOR for a in raw["assignees"]["nodes"])
         self.open = raw["state"] == "OPEN"
@@ -157,9 +180,14 @@ class Card:
     @property
     def work(self):
         """(machine, date, repos) of the running session, by a strict pattern."""
-        block = BLOCK_RE.search(self.body)
-        found = WORK_RE.search(block.group(1)) if block else None
+        found = WORK_RE.search(block_of(self.body))
         return (found.group(1), found.group(2), found.group(3).split()) if found else None
+
+    @property
+    def wait(self):
+        """(day, whose turn it is then) of a card put off to a day."""
+        found = WAIT_RE.search(block_of(self.body)) if self.state == PAUSED else None
+        return (found.group(1), (found.group(2) or "").strip()) if found else None
 
 
 def open_cards(label=None):
@@ -194,42 +222,93 @@ def check_repos(repos):
         raise Refused(f"not in repos/repos.yaml: {', '.join(unknown)} (the root is khe-workspace)")
 
 
-def one_line(text):
+def one_line(text, what):
     if not text.strip() or "\n" in text.strip():
-        raise Refused("the first line says in one line what is wanted and how long it takes")
+        raise Refused(what)
     return text.strip()
 
 
+def first_line(text):
+    text = one_line(text, "the first line says in one line what is wanted and how long it takes")
+    if len(text) > FIRST_LENGTH:
+        raise Refused(f"the first line is {len(text)} characters, over {FIRST_LENGTH}; steps go in --mine or --step of `write`, facts in `note`")
+    return text
+
+
+def checklist(steps, ticked):
+    done = [(s[4:].strip(), "x") if s.startswith("[x] ") else (s.strip(), ticked.get(s.strip(), " ")) for s in steps]
+    return "\n".join(f"- [{tick}] {one_line(text, 'a step is one line')}" for text, tick in done)
+
+
+def written(body, given):
+    """The body in the card's one form. A part not given stays, `text` is added
+    to what is under the fold, and nothing written outside the form is lost:
+    loose steps become the agent's, other text goes under the fold."""
+    block, fold, ticked = BLOCK_RE.search(body), FOLD_RE.search(body), {text: tick for tick, text in STEP_RE.findall(body)}
+    rest = FOLD_RE.sub("", BLOCK_RE.sub("", body))
+    has_wish = bool(WISH_RE.match(rest))
+    first, _, rest = rest.partition("\n")
+    given_first = given.get("first") is not None
+    # A line from before the limit may stay, an empty one may not.
+    parts = [first.strip() if first.strip() and not given_first else first_line(given.get("first") or "")]
+    if has_wish:
+        wish, _, rest = rest.partition("\n")
+        parts[0] += "" if given_first else f"\n{wish}"
+    old = {}
+    for key, head in HEADS:
+        lines = r"(?:- \[[ x]\] .*(?:\n|\Z))*" if key in STEPS else r".*"
+        found = re.search(rf"^### {head}\n({lines})", rest, re.M)
+        if found:
+            old[key], rest = found.group(1).strip(), rest[: found.start()] + rest[found.end() :]
+    mine = [s.strip() for s in given.get("mine") or ()]
+    loose = "\n".join(m.group(0) for m in STEP_RE.finditer(rest) if m.group(2) not in mine)
+    rest = STEP_RE.sub("", rest)
+    if loose:
+        old["step"] = "\n".join(filter(None, [old.get("step"), loose]))
+    for key, head in HEADS:
+        new = given.get(key)
+        if new:
+            new = checklist(new, ticked) if key in STEPS else one_line(new, f"{head} is one line")
+        if new or old.get(key):
+            parts.append(f"### {head}\n{new or old[key]}")
+    under = [t.strip() for t in (fold.group(1) if fold else "", given.get("text") or "", rest) if t.strip()]
+    if under:
+        parts.append(f"{FOLD}\n\n" + "\n\n".join(under) + "\n\n</details>")
+    if block:
+        parts.append(block.group(0).strip())
+    return with_block("\n\n".join(parts))
+
+
 def with_first(body, first):
-    """A new first line; what the card was made for moves under it, once."""
-    first, (was, _, rest) = one_line(first), body.partition("\n")
-    if f"\n{WISH}" not in body and was.strip():
-        rest = f"\n{WISH}{was.strip()}\n{rest}"
+    """A new first line; what the card was made for is kept beside it, unseen."""
+    first, (was, _, rest) = first_line(first), body.partition("\n")
+    if not WISH_RE.match(body) and was.strip():
+        rest = f"<!-- töö: {was.strip().replace('-->', '')} -->\n{rest}"
     return f"{first}\n{rest}"
 
 
 def with_wish(body):
     """The first line the card was made with, back in its place."""
-    wish = re.search(rf"\n\n{re.escape(WISH)}(.*)(?:\n|\Z)", body)
-    return wish.group(1) + "\n" + (body[: wish.start()] + "\n" + body[wish.end() :]).partition("\n")[2] if wish else body
+    return WISH_RE.sub(lambda m: m.group(1) + "\n", body)
 
 
 def note_of(body):
-    block = BLOCK_RE.search(body)
-    lines = block.group(1).split("\n") if block else []
-    return "\n".join(line for line in lines if not line.startswith("**Töös:**")).strip()
+    return "\n".join(line for line in block_of(body).split("\n") if not line.startswith((NOTE_HEAD, WORK, WAIT))).strip()
 
 
 def with_block(body, work=None, note=None):
-    """The body with its one progress block replaced; what is not given stays."""
-    old = BLOCK_RE.search(body)
-    lines = old.group(1).split("\n") if old else []
-    was_work = next((line for line in lines if line.startswith("**Töös:**")), "")
+    """The body with its one progress block replaced; what is not given stays.
+    `work` is who works on it now, or the day it waits for."""
+    was_work = next((line for line in block_of(body).split("\n") if line.startswith((WORK, WAIT))), "")
     work = was_work if work is None else work
     note = note_of(body) if note is None else note.strip().replace("<!--", "").replace("-->", "")
     text = "\n".join(part for part in (work, note) if part)
     body = BLOCK_RE.sub("", body).rstrip()
-    return f"{body}\n\n<!-- seis -->\n{text}\n<!-- /seis -->\n" if text else body + "\n"
+    if not text:
+        return body + "\n"
+    seen, fold, under = body.partition(FOLD)
+    parts = seen.rstrip(), f"<!-- seis -->\n{NOTE_HEAD}\n{text}\n<!-- /seis -->", fold + under
+    return "\n\n".join(part for part in parts if part) + "\n"
 
 
 def patch(c, payload):
@@ -275,13 +354,8 @@ def cmd_new(a):
         raise Refused("a card needs a title")
     if a.plan and not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", a.plan):
         raise Refused("--plan takes the plan's file name without .md")
-    parts = [one_line(a.first)]
-    if a.text:
-        parts.append(a.text.strip())
-    if a.plan:
-        parts.append(f"[Plaan]({PLAN_URL}{a.plan}.md)")
-    if a.step:
-        parts.append("\n".join(f"- [ ] {s.strip()}" for s in a.step))
+    plan = f"[Plaan]({PLAN_URL}{a.plan}.md)" if a.plan else ""
+    body = written("", {**vars(a), "text": "\n\n".join(filter(None, [plan, a.text]))})
     # Looked up first: a card must not be left behind without its blocker.
     if a.parent:
         need_open(a.parent)
@@ -291,7 +365,7 @@ def cmd_new(a):
         "issues",
         {
             "title": a.title.strip(),
-            "body": "\n\n".join(parts) + "\n",
+            "body": body,
             "labels": [f"repo:{r}" for r in a.repo] + ([AGENT] if a.agent else []),
             "assignees": [OPERATOR] if a.yours else [],
         },
@@ -305,6 +379,12 @@ def cmd_new(a):
             api("POST", f"issues/{n}/dependencies/blocked_by", {"issue_id": blocker})
     except (Unreachable, ApiError) as e:
         raise type(e)(f"#{n} is made, but its parent or blockers are not all linked: {e}") from None
+
+
+def cmd_write(a):
+    c = need_open(a.number)
+    patch(c, {"body": written(c.body, vars(a))})
+    print(f"#{c.number} written: {c.title}")
 
 
 def clash(c, repos):
@@ -336,7 +416,7 @@ def cmd_start(a):
     why, notes = clash(c, repos)
     if why:
         raise Refused(why)
-    work = f"**Töös:** {a.machine} {datetime.date.today().isoformat()} {' '.join(repos)}"
+    work = f"{WORK} {a.machine} {datetime.date.today().isoformat()} {' '.join(repos)}"
     note = "\n\n".join(filter(None, [note_of(c.body), reason])) if reason else None
     try:
         after = change(c, RUNNING, body=with_block(with_wish(c.body), work=work, note=note), add_repos=repos)
@@ -358,7 +438,8 @@ def cmd_tick(a):
     seen = iter(range(1, count + 1))
     body = STEP_RE.sub(lambda m: f"- [{'x' if next(seen) in a.step else m.group(1)}] {m.group(2)}", c.body)
     patch(c, {"body": body})
-    print(f"#{c.number} {sum(1 for t, _ in STEP_RE.findall(body) if t == 'x')}/{count}")
+    named = "; ".join(c.steps[k - 1][1] for k in a.step)
+    print(f"#{c.number} {sum(1 for t, _ in STEP_RE.findall(body) if t == 'x')}/{count}: {named}")
 
 
 def cmd_note(a):
@@ -375,9 +456,39 @@ def hand(state, yours):
     return run
 
 
+def cmd_wait(a):
+    c = need_open(a.number)
+    if a.day <= datetime.date.today():
+        raise Refused(f"{a.day} is not ahead")
+    turn = c.wait[1] if c.wait else REVIEW if c.state == REVIEW else "sinu kord" if c.yours else ""
+    # "Until spring" says nothing once the day has come.
+    body = with_wish(c.body) if c.state == PAUSED and not c.wait else c.body
+    change(c, PAUSED, body=with_block(body, work=f"{WAIT} {a.day} {turn}".strip()))
+    print(f"#{c.number} waits for {a.day}: {c.title}")
+
+
+def cmd_wake(_):
+    """Prints no free text, since session start shows it to every session."""
+    failed = None
+    for c in open_cards(PAUSED):
+        if c.wait and c.wait[0] <= datetime.date.today().isoformat():
+            turn = c.wait[1]
+            try:
+                change(c, REVIEW if turn == REVIEW else None, yours=bool(turn), body=with_block(c.body, work=""))
+                print(f"#{c.number}")
+            except (Refused, Unreachable, ApiError) as e:
+                failed = e
+    if failed:
+        raise failed
+
+
+def its_yours(c):
+    return c.yours or bool(c.wait and c.wait[1])
+
+
 def cmd_stop(a):
     c = need_open(a.number)
-    change(c, None, yours=c.yours, body=with_block(with_wish(c.body), work=""))
+    change(c, None, yours=its_yours(c), body=with_block(with_wish(c.body), work=""))
     print(f"#{c.number} is back in the queue")
 
 
@@ -403,7 +514,7 @@ def group(c):
     if c.state == REVIEW:
         return "Vaata üle"
     if c.state == PAUSED:
-        return "Pausil"
+        return "Ootab kuupäeva" if c.wait else "Pausil"
     if c.blockers:
         return "Ootab teist tööd"
     if c.yours:
@@ -415,12 +526,13 @@ def cmd_list(_):
     groups = {}
     for c in open_cards():
         groups.setdefault(group(c), []).append(c)
-    for name in ("Sinu kord", "Vaata üle", "Töös", "Agent saab ise", "Järjekorras", "Ootab teist tööd", "Pausil"):
+    for name in ("Sinu kord", "Vaata üle", "Töös", "Agent saab ise", "Järjekorras", "Ootab teist tööd", "Ootab kuupäeva", "Pausil"):
         if name not in groups:
             continue
         print(f"{name} ({len(groups[name])})")
         for c in sorted(groups[name], key=lambda c: c.number):
             waits = f" (ootab {', '.join(f'#{b}' for b in c.blockers)})" if c.blockers else ""
+            waits += f" (alates {c.wait[0]})" if c.wait else ""
             print(f"  #{c.number} {c.title}{waits} - {c.first}")
 
 
@@ -512,7 +624,8 @@ def problems(cards, plans, now):
             yield f"#{c.number} has waited for a look for over {REVIEW_DAYS} days"
         if c.plan and c.plan not in plans:
             yield f"#{c.number} names a plan that is gone: {c.plan}"
-        if c.plan in plans and closed(plans[c.plan]):
+        # A finished plan's card stays open for the operator's look, or until its day.
+        if not its_yours(c) and not c.wait and c.plan in plans and closed(plans[c.plan]):
             yield f"#{c.number} is open, but its plan is closed: {c.plan}"
     for name, text in sorted(plans.items()):
         if closed(text):
@@ -565,18 +678,22 @@ def parser():
     number = ("number", {"type": lambda s: int(s.lstrip("#"))})
     text = ("text", {})
     many = {"action": "append", "default": []}
-    verb("new", cmd_new, ("title", {}), ("--first", {"required": True}), ("--repo", many), ("--plan", {}),
-         ("--parent", {"type": int}), ("--step", many), ("--text", {}), ("--blocked-by", {**many, "type": int}),
+    form = ("--mine", many), ("--step", many), ("--text", {})
+    must = {"required": True}
+    verb("new", cmd_new, ("title", {}), ("--first", must), ("--why", must), ("--done-when", must), *form,
+         ("--repo", many), ("--plan", {}), ("--parent", {"type": int}), ("--blocked-by", {**many, "type": int}),
          ("--agent", {"action": "store_true"}), ("--yours", {"action": "store_true"}))
+    verb("write", cmd_write, number, ("--first", {}), ("--why", {}), ("--done-when", {}), *form)
     verb("start", cmd_start, number, ("machine", {"choices": MACHINES}), ("repo", {"nargs": "+"}), ("--anyway", {}))
     verb("tick", cmd_tick, number, ("step", {"type": int, "nargs": "+"}))
     verb("note", cmd_note, number, text)
     verb("yours", hand(None, True), number, text)
     verb("review", hand(REVIEW, True), number, text)
     verb("pause", hand(PAUSED, False), number, text)
+    verb("wait", cmd_wait, number, ("day", {"type": datetime.date.fromisoformat}))
     verb("stop", cmd_stop, number)
     verb("done", cmd_done, number, ("--anyway", {}), ("--dropped", {"action": "store_true"}))
-    for name, run in (("list", cmd_list), ("running", cmd_running), ("check", cmd_check), ("gate", cmd_gate), ("labels", cmd_labels)):
+    for name, run in (("wake", cmd_wake), ("list", cmd_list), ("running", cmd_running), ("check", cmd_check), ("gate", cmd_gate), ("labels", cmd_labels)):
         verb(name, run)
     return p
 

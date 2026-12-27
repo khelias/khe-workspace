@@ -57,8 +57,8 @@ Skip when the task had no plan.
 
 - The card (`python3 scripts/cards.py`, outside the sandbox): `done` when
   nothing is left. What is left for the operator (a look after a deploy, a
-  handed-over push): `review` or `yours`, saying what and how long. Left for
-  an agent: `stop`, so no dead session holds it. A follow-up the task found
+  handed-over push): `review` or `yours`, saying what and how long. Nothing to
+  do before a certain day: then `wait` with that day. Left for an agent: `stop`, so no dead session holds it. A follow-up the task found
   is a card of its own (`new`), as is what a task with no card leaves.
 - Find the entry the task belongs to: the repo's own `ROADMAP.md`, or
   `repos/khe-meta/ROADMAP.md` for cross-repo and workspace work.

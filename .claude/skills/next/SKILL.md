@@ -71,8 +71,8 @@ The cards, by the groups `cards.py list` prints:
 - **Vaata üle** and **Sinu kord** are the operator's: name what the first line
   asks and how long it takes. A look comes below unfinished work.
 - **Agent saab ise** needs nobody. **Järjekorras** has no turn yet; its card
-  says why. **Ootab teist tööd** and **Pausil** stay out, except the one
-  blocker whose clearing frees the most.
+  says why. **Ootab teist tööd**, **Ootab kuupäeva** and **Pausil** stay out,
+  except the one blocker whose clearing frees the most.
 - Read a candidate's card (`gh issue view <n> --repo khelias/khe-meta`) and its
   plan before recommending it. A comment there is the operator's word, newer
   than the text above it. A card named like credentials (`*password*`,
@@ -183,8 +183,8 @@ missing cards (the operator, 2026-12-27), and nothing else:
   khelias/khe-meta --state all --search "<word>"` with two or three of its
   words, and once with the session's `local_` id. One that is there, closed
   too, is not made again.
-- `cards.py new "<title>" --first "<what, how long>" --text "<...>"`, with
-  `--yours` for the operator's step, without it for work: never `--agent`,
+- `cards.py new "<title>" --first "<what, how long>" --why "<...>" --done-when
+  "<...>" --text "<...>"`, with `--yours` for the operator's step, without it for work: never `--agent`,
   `start`, `done` or a change to another card. The text says in your own words
   what is wanted, names the session's title and `local_` id, and says where
   the result lies; what lies only in a session's scratchpad is copied into it,

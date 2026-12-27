@@ -17,6 +17,12 @@ python3 "$main/scripts/memory-sync.py" >"$output/memory" 2>&1 </dev/null &
 memory_pid=$!
 "$main/scripts/disk-care.sh" >"$output/disk" 2>&1 </dev/null &
 disk_pid=$!
+# Cards whose day has come go back on the lists.
+(
+    "$(command -v python3 || command -v python)" "$main/scripts/cards.py" wake 2>/dev/null ||
+        echo "(not all could be read or written)"
+) >"$output/woken" </dev/null &
+wake_pid=$!
 # After the sync, since how quiet a card is is read from what it fetches.
 (
     while kill -0 "$repos_pid" 2>/dev/null; do sleep 0.2; done
@@ -26,7 +32,7 @@ running_pid=$!
 
 running() {
     local pid
-    for pid in "$repos_pid" "$memory_pid" "$disk_pid" "$running_pid"; do
+    for pid in "$repos_pid" "$memory_pid" "$disk_pid" "$wake_pid" "$running_pid"; do
         kill -0 "$pid" 2>/dev/null && return 0
     done
     return 1
@@ -40,15 +46,19 @@ if running; then
     # TERM lets the sync finish a merge in progress and release its lock. The
     # redirect also hides the notice bash prints for a job it stopped.
     {
-        kill -TERM "$repos_pid" "$memory_pid" "$disk_pid" "$running_pid"
+        kill -TERM "$repos_pid" "$memory_pid" "$disk_pid" "$wake_pid" "$running_pid"
         sleep 1
-        kill -KILL "$repos_pid" "$memory_pid" "$disk_pid" "$running_pid"
+        kill -KILL "$repos_pid" "$memory_pid" "$disk_pid" "$wake_pid" "$running_pid"
     } 2>/dev/null
     echo "Session sync stopped at its ${deadline_seconds}-second limit; the lines below are what finished."
 fi
-wait "$repos_pid" "$memory_pid" "$disk_pid" "$running_pid" 2>/dev/null
+wait "$repos_pid" "$memory_pid" "$disk_pid" "$wake_pid" "$running_pid" 2>/dev/null
 
 cat "$output/repos" "$output/memory" "$output/disk" 2>/dev/null
+
+if [ -s "$output/woken" ]; then
+    echo "Cards whose day has come: $(tr '\n' ' ' <"$output/woken")"
+fi
 
 if [ -s "$output/running" ]; then
     echo "Work running now (change these repos in a worktree, and for a plan ask the operator first):"

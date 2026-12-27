@@ -16,8 +16,9 @@ it working and Close out stay there, since they apply to every change.
   where it stands is on its card only (estate ADR-057): the state, what the
   operator must do, and the steps as a checklist, so the plan numbers its
   steps and ticks none. Make the card with the plan, outside the sandbox:
-  `python3 scripts/cards.py new "<title>" --first "<what, how long>" --plan
-  <name> --repo <repo>... --step "<text>"...`, all in plain Estonian, with
+  `python3 scripts/cards.py new "<title>" --first "<what, how long>" --why
+  "<why>" --done-when "<what is then true>" --plan <name> --repo <repo>...
+  --step "<text>"... --mine "<operator's step>"...`, all in plain Estonian, with
   `--yours` when it waits for the operator, `--blocked-by <n>` when for
   other work, and `--agent` when the agent may take it to the end alone. A
   plan is **ready** when it has a Plan review count, no open question and a
@@ -100,7 +101,8 @@ it working and Close out stay there, since they apply to every change.
   other's running work: before its first edit `python3 scripts/cards.py start
   <n> <laptop|agent-vm|windows> <repo>...`, leaving khe-meta out. It refuses a
   blocked card, and one with a plan in a repo where another plan runs: then
-  ask the operator. `tick <n> <step>` follows each finished step.
+  ask the operator. `tick <n> <step>` follows each
+  finished step, counted from the card's top, the operator's steps included.
   A run that stops for the operator says so on the card before it ends the
   turn: `yours <n> "<what, how long>"`, or `review` when a build waits for
   the operator's look. Either frees its repos; the run that resumes calls

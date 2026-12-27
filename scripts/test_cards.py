@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cards  # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 27, 12, tzinfo=datetime.timezone.utc)
+WHY = ("--why", "Sild on katki", "--done-when", "Sild kannab")
 PLAN = f"[Plaan]({cards.PLAN_URL}%s.md)"
 
 
@@ -113,7 +114,7 @@ class Case(unittest.TestCase):
 
 class Writing(Case):
     def test_a_card_from_new_to_done(self):
-        self.fine("new", "Paranda sild", "--first", "Agent teeb, 1 h", "--repo", "khe-study", "--plan", "bridge",
+        self.fine("new", "Paranda sild", "--first", "Agent teeb, 1 h", *WHY, "--repo", "khe-study", "--plan", "bridge",
                   "--step", "Sild", "--step", "Proov", "--agent")
         c = self.card(1)
         self.assertEqual((c.first, c.plan, c.repos, c.state), ("Agent teeb, 1 h", "bridge", ["khe-study"], None))
@@ -156,7 +157,7 @@ class Writing(Case):
         self.assertEqual((self.card(1).first, self.card(1).plan), ("Kevadeni", "a"))
         self.fine("stop", 1)
         self.assertEqual(self.card(1).body, body)
-        self.hub.add(2, "Vali\n\n**Töö:** Ehita sild")
+        self.hub.add(2, "Vali\n<!-- töö: Ehita sild -->\n")
         self.fine("start", 2, "laptop", "khe-study")
         self.assertEqual(self.card(2).first, "Ehita sild")
 
@@ -168,8 +169,8 @@ class Writing(Case):
         self.assertEqual(self.card(1).work[2], repos)
 
     def test_parts_and_the_block(self):
-        self.fine("new", "Suur", "--first", "Kaks osa")
-        self.fine("new", "Osa", "--first", "Esimene osa", "--parent", 1)
+        self.fine("new", "Suur", "--first", "Kaks osa", *WHY)
+        self.fine("new", "Osa", "--first", "Esimene osa", *WHY, "--parent", 1)
         self.refused("open parts: #2", "done", 1)
         self.fine("done", 2)
         self.fine("note", 1, "Varundus on väljas")
@@ -179,10 +180,92 @@ class Writing(Case):
         self.assertEqual(body, cards.with_block(body))
         self.assertEqual(cards.with_block(body, work="", note=""), "Esimene\n\nJutt\n")
 
+    def test_the_one_form(self):
+        self.fine("new", "Sild", "--first", "Vali värv, 1 min", *WHY, "--mine", "Värv", "--step", "Ehitus",
+                  "--step", "Proov", "--plan", "bridge", "--text", "Fail: a.py", "--yours")
+        self.fine("tick", 1, 2)
+        self.fine("note", 1, "Pool tehtud")
+        form = ("Vali värv, 1 min\n\n### Miks\nSild on katki\n\n### Sinu sammud\n- [ ] Värv\n\n### Agendi sammud\n"
+                "- [x] Ehitus\n- [ ] Proov\n\n### Valmis, kui\nSild kannab\n\n<!-- seis -->\n### Seis\nPool tehtud\n"
+                f"<!-- /seis -->\n\n{cards.FOLD}\n\n{PLAN % 'bridge'}\n\nFail: a.py\n\n</details>\n")
+        self.assertEqual(self.card(1).body, form)
+        self.fine("write", 1)
+        self.assertEqual(self.card(1).body, form)
+        self.fine("write", 1, "--why", "Jõgi tõuseb", "--step", "Ehitus", "--step", "[x] Kuiv jalg")
+        self.assertEqual(self.card(1).body, form.replace("Sild on katki", "Jõgi tõuseb").replace("[ ] Proov", "[x] Kuiv jalg"))
+        self.refused("Miks is one line", "write", 1, "--why", "a\nb")
+        self.refused("over 120", "yours", 1, "x" * 121)
+        self.fine("yours", 1, "Vaata")
+        self.fine("write", 1, "--first", "Uus töö", "--text", "Lisa")
+        self.fine("stop", 1)
+        c = self.card(1)
+        self.assertEqual((c.first, c.plan), ("Uus töö", "bridge"))
+        self.assertIn("Fail: a.py\n\nLisa", c.body)
+
+    def test_text_outside_the_form_is_kept(self):
+        self.hub.running(1, plan="a")
+        self.hub.issues[1]["body"] = self.hub.issues[1]["body"].replace("Teeb\n", "Teeb\n\n**Töö:** Ehita\n\nVana jutt\n\n- [x] Vana samm\n")
+        self.hub.issues[1]["body"] += "\nHiljem lisatud\n"
+        self.fine("write", 1, "--why", "Põhjus", "--mine", "Vaata")
+        c = self.card(1)
+        self.assertEqual((c.first, c.plan, c.work[0], len(c.steps)), ("Teeb", "a", "laptop", 2))
+        self.assertEqual(c.steps[1], ("x", "Vana samm"))
+        for words in ("Vana jutt", "Hiljem lisatud"):
+            self.assertIn(words, c.body.split(cards.FOLD)[1])
+        self.assertEqual(cards.with_wish(c.body).split("\n")[0], "Ehita")
+        self.hub.add(2, "Teeb\n\n- [ ] b\n")
+        self.fine("write", 2, "--mine", "b")
+        self.assertEqual(self.card(2).steps, [(" ", "b")])
+        self.fine("write", 1, "--step", "Uus samm")
+        self.assertEqual(self.card(1).steps, [(" ", "Vaata"), (" ", "Uus samm")])
+
+    def test_a_card_waits_for_its_day(self):
+        today = datetime.date.today()
+        tomorrow = today + datetime.timedelta(days=1)
+        self.hub.add(1, yours=True)
+        self.hub.add(2)
+        self.hub.add(3, labels=[cards.PAUSED])
+        body = self.card(1).body
+        self.refused("is not ahead", "wait", 1, today)
+        for n in (1, 2):
+            self.fine("wait", n, tomorrow)
+        self.assertEqual((self.card(1).state, self.card(1).yours), (cards.PAUSED, False))
+        self.fine("note", 1, "Märkus")
+        self.assertIn(f"Ootab kuupäeva (2)\n  #1 Töö 1 (alates {tomorrow})", self.fine("list"))
+        self.assertEqual(self.fine("wake"), "")
+        for n in (1, 2):
+            self.hub.issues[n]["body"] = self.card(n).body.replace(str(tomorrow), str(today))
+        self.assertEqual(self.fine("wake"), "#1\n#2\n")
+        self.assertEqual([(self.card(n).state, self.card(n).yours) for n in (1, 2, 3)],
+                         [(None, True), (None, False), (cards.PAUSED, False)])
+        self.assertEqual(self.card(2).body, body)
+        self.fine("review", 1, "Vaata")
+        self.fine("wait", 1, tomorrow)
+        self.fine("pause", 2, "Kevadeni")
+        self.fine("wait", 2, tomorrow)
+        for n in (1, 2):
+            self.hub.issues[n]["body"] = self.card(n).body.replace(str(tomorrow), str(today))
+        real = cards.patch
+        with mock.patch.object(cards, "patch", lambda c, p: self.fail_on(1, c, p, real)):
+            self.assertEqual(self.run_("wake"), (1, "#2\ncards: #1 was changed\n"))
+        self.fine("wake")
+        self.assertEqual((self.card(1).state, self.card(1).yours), (cards.REVIEW, True))
+        self.assertEqual(self.card(2).first, self.hub.issues[2]["body"].split("\n")[0])
+        self.assertNotEqual(self.card(2).first, "Kevadeni")
+        self.fine("wait", 1, tomorrow)
+        self.fine("stop", 1)
+        self.assertTrue(self.card(1).yours)
+
+    def fail_on(self, n, c, payload, real):
+        if c.number == n:
+            raise cards.Refused(f"#{n} was changed")
+        return real(c, payload)
+
     def test_refusals(self):
-        self.refused("in one line", "new", "Töö", "--first", " ")
-        self.refused("not in repos", "new", "Töö", "--first", "x", "--repo", "nope")
-        self.refused("file name", "new", "Töö", "--first", "x", "--plan", "../x")
+        self.refused("in one line", "new", "Töö", "--first", " ", *WHY)
+        self.refused("in one line", "new", "Töö", "--first", "", *WHY)
+        self.refused("not in repos", "new", "Töö", "--first", "x", *WHY, "--repo", "nope")
+        self.refused("file name", "new", "Töö", "--first", "x", *WHY, "--plan", "../x")
         self.hub.add(1, state="CLOSED")
         self.refused("is closed", "start", 1, "laptop", "khe-study")
         self.hub.add(2)
@@ -221,13 +304,13 @@ class Writing(Case):
         self.assertIn(cards.NIGHT, self.card(1).labels)
 
     def test_blocked_by(self):
-        self.fine("new", "Enne", "--first", "x")
-        self.fine("new", "Pärast", "--first", "x", "--blocked-by", 1)
+        self.fine("new", "Enne", "--first", "x", *WHY)
+        self.fine("new", "Pärast", "--first", "x", *WHY, "--blocked-by", 1)
         self.assertEqual(self.card(2).blockers, [1])
         self.hub.add(5, state="CLOSED")
-        self.refused("is closed", "new", "Osa", "--first", "x", "--parent", 5)
+        self.refused("is closed", "new", "Osa", "--first", "x", *WHY, "--parent", 5)
         with self.assertRaises(KeyError):
-            self.run_("new", "Kadunud", "--first", "x", "--blocked-by", 99)
+            self.run_("new", "Kadunud", "--first", "x", *WHY, "--blocked-by", 99)
         self.assertEqual(sorted(self.hub.issues), [1, 2, 5])
 
     def test_a_write_someone_else_undid_is_an_error(self):
@@ -321,7 +404,7 @@ class Reading(Case):
     def test_errors_are_never_an_empty_list(self):
         for error, code in ((cards.Unreachable("x"), 3), (cards.NoLogin("x"), 4), (cards.ApiError("x"), 5)):
             self.hub.error = error
-            for verb in ("list", "running", "gate"):
+            for verb in ("list", "running", "gate", "wake"):
                 self.assertEqual(self.run_(verb)[0], code)
 
     def test_problems(self):
@@ -332,6 +415,7 @@ class Reading(Case):
         self.hub.add(4, labels=[cards.REVIEW], days=8)
         self.hub.add(5, PLAN % "gone")
         self.hub.add(6, PLAN % "closed")
+        self.hub.add(7, PLAN % "closed", labels=[cards.REVIEW], yours=True)
         plans = {"fine": "# x\n\n**Card:** #1\n**Status:** partly done (khe-study `abc1234`)\n",
                  "closed": "# x\n\n**Status:** done (khe-study `abc1234`)\n", "old": "# x\n\n- **Status:** dropped\n",
                  "open": "# x\n\n**Status:** paused\n\n## Outcome\n\nStatus \"Superseded\" was wrong.\n",
