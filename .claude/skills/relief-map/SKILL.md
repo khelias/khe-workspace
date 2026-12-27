@@ -79,7 +79,7 @@ first build of a new area, with what it downloads and the sizes. A 248 mm map pr
    put`) and waits in its `waiting`.
 7. **Upload and print**: `k2.py upload` puts a checked file on the printer and starts
    nothing; `k2.py print` only on "prindi" for that file (khe-meta
-   `house/k2-printer.md`).
+   `house/k2-printer.md`), asked for as its "Enough filament before "prindi"" says.
 
 ## When the build fails
 
