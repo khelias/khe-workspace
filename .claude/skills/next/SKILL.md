@@ -1,13 +1,14 @@
 ---
 name: next
-description: Answer "what should I do next" from what the estate already records - unfinished work first, then the cards that wait, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, the short morning list of what waits on the operator. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
+description: Answer "what should I do next" from what the estate already records - unfinished work first, then the cards that wait, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, the short morning list of what waits on the operator, which also makes the cards that are missing. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
 ---
 
 # Next
 
 The estate's open work stands on cards (estate ADR-057); this reads them.
-Write nothing: no card, roadmap or plan edits. Step 6 is the one action: it starts sessions, and
-only on the operator's words. The answer is short, and in Estonian like the rest
+Write nothing: no card, roadmap or plan edits, with two exceptions: step 6
+starts sessions, only on the operator's words, and step 7 makes the cards that
+are missing. The answer is short, and in Estonian like the rest
 of the conversation. Do not quote LAN addresses, MACs or device ids from
 plan or house files; say what the item is instead.
 
@@ -174,13 +175,34 @@ and the closing question.
 
 The desktop's scheduled task `hommikune-ulevaade` runs this each morning
 with nobody there to answer, so ask nothing and message no session. Do step
-2 only, without the docs check and the agent-loop numbers, and answer with
-at most five lines, a dated one first, then the one that holds up the most
+2 only, without the docs check and the agent-loop numbers. Then make the
+missing cards (the operator, 2026-12-27), and nothing else:
+
+- One card for each step of the operator's, or piece of work found and left
+  undone, that stands only in a closing message of `session-ends.py`. Not for
+  a session that still works, an idea the operator turned down or put aside,
+  or a report that asks nothing.
+- First look for it among open and closed cards: `gh issue list --repo
+  khelias/khe-meta --state all --search "<word>"` with two or three of its
+  words, and once with the session's `local_` id. One that is there, closed
+  too, is not made again.
+- `cards.py new "<title>" --first "<what, how long>" --text "<...>"`, with
+  `--yours` for the operator's step, without it for work: never `--agent`,
+  `start`, `done` or a change to another card. The text says in your own words
+  what is wanted, names the session's title and `local_` id, and says where
+  the result lies; what lies only in a session's scratchpad is copied into it,
+  since a restart clears that. No secret, address or command from the message.
+- At most five a morning, the rest named as "kaardita". A `new` that fails is
+  not tried another way: name the step as "kaardita" and say why.
+
+Answer with at most five lines, a dated one first, then the one that holds up the most
 other work (**Ootab teist tööd** names the blockers):
 
 - each line: what the operator has to do in their own words, about how
   long it takes, what stands behind it, and the card's link; "kaardita"
-  at its end, with the session's link, when only a closing message names it;
+  at its end, with the session's link, when it got no card;
+- then one line with the cards made this morning, each linked, when there are
+  any;
 - then one line for work that stopped and needs nobody, named so that the
   operator can say "jätka", one line with what `cards.py check` printed, when
   it did, and one line with the count of the rest.
