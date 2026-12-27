@@ -208,13 +208,16 @@ unplanned="$tmp/unplanned.jsonl"
     printf '%s\n' '{"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","step_index":2,"model":"gemini","content":"following repos/khe-meta/plans/good-plan.md"}'
 } > "$unplanned"
 check_raw "Antigravity plan in a quoted tool argument counts" allow "$(transcript_payload 'git commit -m test' "$planned")"
+sed 's#/w/repos/khe-meta/plans/#C:\\\\\\\\khe\\\\\\\\plans\\\\\\\\#' "$planned" > "$tmp/planned-win.jsonl"
+check_raw "Antigravity plan in a Windows path counts" allow "$(transcript_payload 'git commit -m test' "$tmp/planned-win.jsonl")"
 check_raw "Antigravity plan only in text does not count" deny \
     "$(transcript_payload 'git commit -m test' "$unplanned")" "Plan review"
 check_raw "Antigravity KHE_PLAN_SKIP asks the operator" force_ask \
     "$(transcript_payload 'KHE_PLAN_SKIP="generated" git commit -m test' "$unplanned")" "KHE_PLAN_SKIP (generated)"
 rm -f -- "$ws/repos/priv-repo/big.sh"
 
-# 6c. The card rule, with a gh that prints one running card or cannot connect.
+# 6c. The card rule on the laptop, with a gh that prints one running card or
+# cannot connect.
 mkdir -p "$ws/scripts" "$tmp/bin"
 cp "$root/scripts/cards.py" "$ws/scripts/cards.py"
 cat > "$tmp/bin/gh" <<EOF
@@ -222,7 +225,8 @@ cat > "$tmp/bin/gh" <<EOF
 [[ -e "$tmp/offline" ]] && { echo "error connecting to api.github.com" >&2; exit 1; }
 cat "$tmp/cards.json"
 EOF
-chmod +x "$tmp/bin/gh"
+printf '#!/bin/sh\necho Darwin\n' > "$tmp/bin/uname"
+chmod +x "$tmp/bin/gh" "$tmp/bin/uname"
 jq -n '{number: 7, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: "2026-12-27T10:00:00Z",
     status: {name: "In progress"}, labels: {nodes: []}, body: "x\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 priv-repo\n<!-- /seis -->"}
     | {data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: [.]}}}}' > "$tmp/cards.json"
@@ -239,6 +243,9 @@ check_raw "Antigravity commit without a card is refused" deny \
     "$(transcript_payload 'git commit -m test' "$reviewed")" "no work card started"
 check_raw "Antigravity KHE_CARD_SKIP asks the operator" force_ask \
     "$(transcript_payload 'KHE_CARD_SKIP="urgent" git commit -m test' "$reviewed")" "KHE_CARD_SKIP (urgent)"
+sed -i.bak 's/laptop/windows/' "$tmp/cards.json"
+check_raw "Antigravity commit under another machine's card is refused" deny \
+    "$(transcript_payload 'git commit -m test' "$carded")" "#7 runs on windows"
 touch "$tmp/offline"
 check_raw "Antigravity without GitHub asks the operator" force_ask \
     "$(transcript_payload 'git commit -m test' "$reviewed")" "GitHub was not reached"

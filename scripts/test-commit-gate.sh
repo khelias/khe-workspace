@@ -3,8 +3,8 @@
 # that may add more than 200 code lines needs a reviewed plan named in the
 # session, one that may add a file over 10 MB is refused, pii-paths.conf
 # excepts a personal-data rule in one folder of one repo, and a code commit
-# needs a running work card this session started. Fixture repos in a temporary
-# workspace, synthetic transcripts, a made-up gh.
+# needs a work card this session started that runs on this machine. Fixture
+# repos in a temporary workspace, synthetic transcripts, a made-up gh and uname.
 #   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
 # The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
 # copied from beside it, so a copy under test needs them there too.
@@ -74,6 +74,8 @@ lines() { seq 1 "$1" | sed 's/^/x = /'; }
 review='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"r","name":"Skill","input":{"skill":"code-review"}}]}}'
 read_row() { jq -n -c --arg p "$1" '{type: "assistant", message: {content: [{type: "tool_use", id: "x", name: "Read", input: {file_path: $p}}]}}'; }
 text_row() { jq -n -c --arg t "$1" '{type: "assistant", message: {content: [{type: "text", text: $t}]}}'; }
+# anti_row <tool> <argument> <value>: an Antigravity call, its value JSON-encoded.
+anti_row() { jq -n -c --arg t "$1" --arg a "$2" --arg v "$3" '{tool_calls: [{name: $t, args: {($a): ($v | tojson)}}]}'; }
 # transcript <name> <rows...>
 transcript() { local f="$tmp/$1.jsonl"; shift; printf '%s\n' "$@" > "$f"; printf '%s' "$f"; }
 
@@ -159,7 +161,23 @@ repo; lines 300 > "$r/a.py"; git -C "$r" add a.py
 check "the review rule still blocks first" 2 "$r" "git commit -m x" "$(transcript none-reviewed "$(read_row /w/repos/khe-meta/plans/good.md)")" \
     "no review ran in this session"
 check "a plan named in an Antigravity tool_calls argument passes" 0 "$r" "git commit -m x" \
-    "$(transcript antigravity "$review" '{"tool_calls":[{"name":"view_file","args":{"AbsolutePath":"\"/w/repos/khe-meta/plans/good.md\""}}]}')"
+    "$(transcript antigravity "$review" "$(anti_row view_file AbsolutePath /w/repos/khe-meta/plans/good.md)")"
+
+# Paths as Windows writes them: once escaped, and doubled in an Antigravity argument.
+check "a plan path with backslashes passes" 0 "$r" "git commit -m x" \
+    "$(transcript win "$review" "$(read_row 'C:\khe\repos\khe-meta\plans\good.md')")"
+check "an Antigravity plan path with backslashes passes" 0 "$r" "git commit -m x" \
+    "$(transcript win-anti "$review" "$(anti_row view_file AbsolutePath 'C:\khe\repos\khe-meta\plans\good.md')")"
+check "one with doubled backslashes passes" 0 "$r" "git commit -m x" \
+    "$(transcript win-double "$review" "$(read_row 'C:\\khe\\repos\\khe-meta\\plans\\good.md')")"
+printf '**Plan review:** 1\n' > "$ws/repos/khe-meta/plans/ngood.md"
+n=0
+for p in 'C:\plans\pending.md' 'C:\myplans\good.md' 'C:\plans\old\good.md' 'C:\plans\..\good.md' 'C:\plans\good.md.bak' \
+    'plans\\\good.md' 'plans\/good.md' 'plans good.md' $'the plans\ngood.md'; do
+    n=$((n + 1))
+    check "no plan in $(printf %q "$p")" 2 "$r" "git commit -m x" "$(transcript "win-no$n" "$review" "$(read_row "$p")")" "no tool call in this session named"
+    check "nor from Antigravity" 2 "$r" "git commit -m x" "$(transcript "anti-no$n" "$review" "$(anti_row view_file AbsolutePath "$p")")" "no tool call in this session named"
+done
 
 # big <file> [<extra bytes>]: a file of 10 MB plus the extra bytes.
 big() { head -c $((10485760 + ${2:-1})) /dev/zero > "$1"; }
@@ -236,14 +254,18 @@ fi
 cat "$tmp/cards.json"
 EOF
 chmod +x "$bin/gh"
+# system <uname -s> [<uname -n>]: the machine the gate sees.
+system() { printf '#!/bin/sh\n[ "$1" = -n ] && echo "%s" || echo "%s"\n' "${2:-host}" "$1" > "$bin/uname"; chmod +x "$bin/uname"; }
+system Darwin
 PATH="$bin:$PATH"
-# card <number> <status> <plan or -> <repo>...: one issue as gh prints it.
+# card <number> <status> <plan or -> <repo>...: one issue as gh prints it, on
+# the laptop or on $machine.
 card() {
     local n="$1" s="$2" p="$3"; shift 3
-    jq -n -c --argjson n "$n" --arg s "$s" --arg p "$p" '{number: $n, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []},
+    jq -n -c --argjson n "$n" --arg s "$s" --arg p "$p" --arg m "${machine:-laptop}" '{number: $n, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []},
         updatedAt: "2026-12-27T10:00:00Z", status: {name: $s}, labels: {nodes: ($ARGS.positional | map({name: ("repo:" + .)}))},
         body: ("x\n\n" + if $p == "-" then "" else "[Plaan](https://github.com/khelias/khe-meta/blob/main/plans/" + $p + ".md)" end
-            + "\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 " + ($ARGS.positional | join(" ")) + "\n<!-- /seis -->\n")}' --args "$@"
+            + "\n\n<!-- seis -->\n**Töös:** " + $m + " 2026-12-27 " + ($ARGS.positional | join(" ")) + "\n<!-- /seis -->\n")}' --args "$@"
 }
 cards() { printf '%s\n' "$@" | jq -s -c '{data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: .}}}}' > "$tmp/cards.json"; }
 bash_row() { jq -n -c --arg c "$1" '{type: "assistant", message: {content: [{type: "tool_use", id: "b", name: "Bash", input: {command: $c}}]}}'; }
@@ -274,9 +296,50 @@ sub="$(transcript card-sub "$review")"; mkdir -p "${sub%.jsonl}/subagents"
 bash_row 'python3 "/w/scripts/cards.py" start #7 laptop r1' > "${sub%.jsonl}/subagents/agent-a1.jsonl"
 check "a start in a subagent, quoted, with # passes" 0 "$r" "git commit -m x" "$sub"
 check "an Antigravity start passes" 0 "$r" "git commit -m x" \
-    "$(transcript card-anti "$review" '{"tool_calls":[{"name":"run_command","args":{"CommandLine":"\"python3 scripts/cards.py start 7 laptop r1\""}}]}')"
+    "$(transcript card-anti "$review" "$(anti_row run_command CommandLine 'python3 scripts/cards.py start 7 laptop r1')")"
 check "an Antigravity file that only names a start is blocked" 2 "$r" "git commit -m x" \
-    "$(transcript card-doc "$review" '{"tool_calls":[{"name":"write_to_file","args":{"CodeContent":"\"python3 scripts/cards.py start 7 laptop r1\""}}]}')" "no work card started"
+    "$(transcript card-doc "$review" "$(anti_row write_to_file CodeContent 'python3 scripts/cards.py start 7 laptop r1')")" "no work card started"
+# ran <name> <command>: a reviewed session that ran it. anti_ran: in Antigravity.
+ran() { transcript "$1" "$review" "$(bash_row "$2")"; }
+anti_ran() { transcript "$1" "$review" "$(anti_row run_command CommandLine "$2")"; }
+start="python3 scripts/cards.py start"
+n=0
+for c in "--anyway 'its session is gone' 7 laptop r1" '--anyway "a \"dead\" one, 9 laptop" #7 laptop r1' "--anyway=gone '7' laptop r1" \
+    $'--anyway "gone" \\\n  7 laptop r1' '--anyway "it'"'"'s gone" 7 laptop r1'; do
+    n=$((n + 1))
+    check "start $(printf %q "$c") counts" 0 "$r" "git commit -m x" "$(ran "any$n" "$start $c")"
+    check "in Antigravity too" 0 "$r" "git commit -m x" "$(anti_ran "anti-any$n" "$start $c")"
+done
+for c in '--anyway "after 7 laptop" 9 laptop r1' '--anyway 7 9 laptop r1' '--anyway x; echo 7 laptop' '--dropped 7 laptop r1'; do
+    n=$((n + 1))
+    check "start $(printf %q "$c") does not start #7" 2 "$r" "git commit -m x" "$(ran "any$n" "$start $c")" "no work card started"
+    check "nor in Antigravity" 2 "$r" "git commit -m x" "$(anti_ran "anti-any$n" "$start $c")" "no work card started"
+done
+
+# The card's machine, against the one the gate runs on.
+cards "$(machine=windows card 7 'In progress' - "$rn")" "$(machine=windows card 8 'In progress' - other)"
+check "a card another machine holds is blocked and names it" 2 "$r" "git commit -m x" "$(started s7 7)" "#7 runs on windows"
+check "also when the start named that machine" 2 "$r" "git commit -m x" "$(ran as-win "$start 7 windows r1")" "this is laptop"
+check "one for another repo is not named" 2 "$r" "git commit -m x" "$(started s8 8)" "no work card started"
+cards "$(machine=windows card 7 'In progress' - "$rn")" "$(card 9 'In progress' - "$rn")"
+check "a second card held here passes" 0 "$r" "git commit -m x" "$(started s79 7 9)"
+for s in MINGW64_NT-10.0-26100 MSYS_NT-10.0-26100; do
+    system "$s" KAIDO-PC
+    check "$s is windows" 0 "$r" "git commit -m x" "$(ran as-win "$start 7 windows r1")"
+    check "and not laptop" 2 "$r" "git commit -m x" "$(started s9 9)" "#9 runs on laptop"
+done
+cards "$(machine=agent-vm card 7 'In progress' - "$rn")" "$(card 9 'In progress' - "$rn")"
+system Linux agent-vm
+check "a Linux named agent-vm is agent-vm" 0 "$r" "git commit -m x" "$(ran as-vm "$start 7 agent-vm r1")"
+check "and not laptop" 2 "$r" "git commit -m x" "$(started s9 9)" "#9 runs on laptop"
+# A machine it does not know goes by the one the session's own start named.
+system Linux runner-1
+check "an unknown machine passes as the one its start named, and says so" 0 "$r" "git commit -m x" "$(ran as-vm "$start 7 agent-vm r1")" "not one the gate knows"
+check "with --anyway between number and machine" 0 "$r" "git commit -m x" "$(ran vm-any "$start 7 --anyway 'so 9' agent-vm r1")"
+check "but not when another holds the card" 2 "$r" "git commit -m x" "$(started s7 7)" "#7 runs on agent-vm"
+check "nor when its start named no machine it can read" 2 "$r" "git commit -m x" "$(ran vm-var "$start 7 \$M r1")" "#7 runs on agent-vm"
+system Darwin
+cards "$(card 7 'In progress' - "$rn")" "$(card 8 'In progress' - other)" "$(card 9 Backlog - "$rn")" "$(card 77 'In progress' - "$rn")"
 check "KHE_CARD_SKIP passes with its reason shown" 0 "$r" 'KHE_CARD_SKIP="an emergency" git commit -m x' "$reviewed" 'KHE_CARD_SKIP (an emergency): committing without a work card'
 check "an empty KHE_CARD_SKIP does not skip" 2 "$r" 'KHE_CARD_SKIP="" git commit -m x' "$reviewed" "no work card started"
 check "an unreadable transcript is blocked with the skip hint" 2 "$r" 'KHE_REVIEW_SKIP="x" git commit -m x' "$tmp/none.jsonl" 'KHE_CARD_SKIP="<reason>"'

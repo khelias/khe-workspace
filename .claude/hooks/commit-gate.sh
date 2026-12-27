@@ -17,7 +17,7 @@
 # skips only that rule, and a repo marked `plan_gate: false` is not sized.
 # With `cards: true` in repos/repos.yaml a code commit also needs a work card
 # (scripts/cards.py) that this session started and that is marked running for
-# the repo; KHE_CARD_SKIP="<reason>" skips only that rule.
+# the repo on this machine; KHE_CARD_SKIP="<reason>" skips only that rule.
 # A file over 10 MB is refused in every repo, since history keeps it for good;
 # KHE_SIZE_SKIP="<reason>" skips only that rule. Any call that skips git hooks
 # (--no-verify or -n on commit, --no-verify on push, a core.hooksPath
@@ -548,7 +548,7 @@ reason_of() {
     local re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)[[:space:]]+)*$1=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
     [[ "$cmd" =~ $re ]] && unquote "${BASH_REMATCH[4]}"
 }
-pr_skipped=() plan_skipped=() size_skipped=() card_skipped=() card_unread=()
+pr_skipped=() plan_skipped=() size_skipped=() card_skipped=() card_unread=() card_unplaced=()
 transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
 review= plan= cards= cards_rc=
 # The main transcript and its subagents' files, when the main one exists.
@@ -560,6 +560,9 @@ if [[ -n "$transcript" && -f "$transcript" ]]; then
     done
 fi
 
+# Antigravity writes a tool call's string arguments JSON-encoded once more.
+jq_decoded='def decoded: ([fromjson? | strings] + [.])[0];'
+
 # Prints yes or no for a structured tool call in the transcript files that
 # matches the jq filter $1 (given $2 as $want), or nothing when no line
 # parses. Lines are parsed one by one because the last one may still be half
@@ -567,7 +570,7 @@ fi
 # tens of megabytes. Only structured tool calls count, never text.
 transcript_has() {
     [[ ${#transcript_files[@]} -gt 0 ]] || return 0
-    jq -R -n -r --argjson want "$2" --arg cmd "$cmd" "def hit: $1;"'
+    jq -R -n -r --argjson want "$2" --arg cmd "$cmd" "$jq_decoded def hit: $1;"'
         label $out | foreach ((inputs | fromjson? | objects), "EOF") as $o ("none";
             if $o == "EOF" then . else "no" end;
             if $o == "EOF" then select(. != "none")
@@ -576,7 +579,7 @@ transcript_has() {
 }
 
 # The review: a code-review Skill call in Claude Code, an invoke_subagent of
-# code-reviewer in Antigravity, whose TypeName is JSON-encoded with its quotes.
+# code-reviewer in Antigravity.
 review_state() {
     transcript_has '(.type == "assistant" and
         any(.message | objects | .content | arrays | .[] | objects;
@@ -584,14 +587,16 @@ review_state() {
             (.input | objects | .skill | strings | test("(^|:)code-review$"))))
         or any(.tool_calls | arrays | .[] | objects;
             .name == "invoke_subagent" and
-            (.args | objects | .TypeName | strings | test("^\"?code-reviewer\"?$")))' null
+            (.args | objects | .TypeName | strings | decoded == "code-reviewer"))' null
 }
 
 # A reviewed plan: a tool call naming plans/<name>.md, in a Claude Code
 # tool_use input or an Antigravity tool_calls argument (JSON-quoted), where
 # <name>.md has a Plan review count in khe-meta, this root's or the main
-# checkout's. Names hold no slash, so only the plans folder is read. With $1,
-# a JSON list of plan names, only those count.
+# checkout's. Windows writes the path with backslashes, single or escaped as
+# two. Names hold neither slash, so only the plans folder is read. With $1, a
+# JSON list of plan names, only those count. The pattern avoids a colon before
+# the slash, which Git Bash could rewrite as a path list for Windows' jq.
 plan_state() {
     local rc reviewed d
     rc="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
@@ -604,14 +609,14 @@ plan_state() {
     transcript_has 'any(((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
                          | select(.type == "tool_use" and .input.command != $cmd) | .input),
                         (.tool_calls | arrays | .[] | objects | .args))
-                       | .. | strings
-                       | scan("(?:^|[^A-Za-z0-9._-])plans/([A-Za-z0-9_-][A-Za-z0-9._-]*[.]md)(?![A-Za-z0-9._-])")[0];
+                       | .. | strings | decoded
+                       | scan("(?:^|[^A-Za-z0-9._-])plans(?:\\\\{1,2}|/)([A-Za-z0-9_-][A-Za-z0-9._-]*[.]md)(?![A-Za-z0-9._-])")[0];
                    $want[.] == true)' "$reviewed"
 }
 
-# The running cards as {"<number>": {"repos": [...], "plan": ...}}, fetched once.
-# cards.py gives up on GitHub after five seconds and exits 3 when it was not
-# reached, 4 when gh is missing or not signed in.
+# The running cards as {"<number>": {"repos": [...], "machine": ..., "plan": ...}},
+# fetched once. cards.py gives up on GitHub after five seconds and exits 3 when
+# it was not reached, 4 when gh is missing or not signed in.
 read_cards() {
     [[ -z "$cards_rc" ]] || return 0
     local py=python3
@@ -621,24 +626,47 @@ read_cards() {
     [[ $cards_rc -ne 0 ]] || jq -e 'type == "object"' <<<"$cards" >/dev/null 2>&1 || cards_rc=5
 }
 
-# The running cards for repo $1 that an earlier command in this session
-# started, as {"<number>": <plan or null>}; nothing when no transcript line
-# parses. Only a command counts: the number in prose or in a file does not.
+# This machine's name in scripts/cards.py, or nothing when the gate does not
+# know it: a Linux is agent-vm only by its host name.
+this_machine() {
+    case "$(uname -s 2>/dev/null)" in
+        Darwin) echo laptop ;;
+        MINGW* | MSYS* | CYGWIN*) echo windows ;;
+        Linux) [[ "$(uname -n 2>/dev/null)" =~ ^agent-vm(\.|$) ]] && echo agent-vm ;;
+    esac
+}
+
+# Of the running cards for repo $1 that an earlier command in this session
+# started, two lines: those another machine holds, in words, and those held
+# here as {"<number>": <plan or null>}. Nothing when no transcript line parses.
+# Here is machine $2, or when that is empty the one the session's own start of
+# the card named. Only a command counts: the number in prose or in a file does
+# not.
 own_cards() {
     local started
     [[ ${#transcript_files[@]} -gt 0 ]] || return 0
-    started="$(jq -R -n -c --arg cmd "$cmd" '
-        reduce (inputs | fromjson? | objects) as $o (null;
+    started="$(jq -R -n -c --arg cmd "$cmd" "$jq_decoded"'
+        "(?:\\s|\\\\\n)+" as $gap
+        | "(?:\"(?:\\\\.|[^\"\\\\])*\"|\u0027[^\u0027]*\u0027|\\\\.|[^\\s\"\u0027\\\\;&|()<>])+" as $word
+        | "(?:--anyway(?:=|\($gap))\($word)\($gap))?" as $anyway
+        | "[\"\u0027\\\\]*" as $quote
+        | "cards\\.py\($quote)\\s+start\($gap)\($anyway)\($quote)#?([0-9]+)(?![0-9])(?:\($quote)\($gap)\($anyway)\($quote)([a-z-]+))?" as $start
+        | reduce (inputs | fromjson? | objects) as $o (null;
             (. // []) + [$o
                 | ((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
                     | select(.type == "tool_use") | .input | objects | .command | strings),
-                   (.tool_calls | arrays | .[] | objects | select(.name == "run_command") | .args | objects | .CommandLine | strings))
-                | select(. != $cmd and . != ($cmd | tojson))
-                | scan("cards\\.py[\"\u0027\\\\]*\\s+start\\s+[\"\u0027\\\\]*#?([0-9]+)(?![0-9])")[0]])
+                   (.tool_calls | arrays | .[] | objects | select(.name == "run_command") | .args | objects | .CommandLine | strings | decoded))
+                | select(. != $cmd)
+                | scan($start)])
     ' "${transcript_files[@]}" 2>/dev/null)"
     [[ -n "$started" && "$started" != null ]] || return 0
-    jq -c --argjson started "$started" --arg repo "$1" \
-        'with_entries(select((.key as $n | $started | index($n)) and (.value.repos | index($repo))) | .value |= .plan)' <<<"$cards"
+    jq -r --argjson started "$started" --arg repo "$1" --arg here "$2" '
+        with_entries(.key as $n | .value.machine as $m
+            | [$started[] | select(.[0] == $n) | .[1]] as $named
+            | select($named != [] and (.value.repos | index($repo)))
+            | .value.here = any(if $here != "" then $here else $named[] end; . == $m))
+        | ([to_entries[] | select(.value.here | not) | "#\(.key) runs on \(.value.machine)"] | join(", ")),
+          (with_entries(select(.value.here) | .value |= .plan) | tojson)' <<<"$cards"
 }
 
 # Files that are not code to the review and plan rules: docs and images.
@@ -783,12 +811,20 @@ gate() {
             elif [[ $cards_rc -ne 0 ]]; then
                 fail "the running work cards could not be read, so $label commit cannot be matched to one: $(head -c 400 "$tmp_root/cards.err" 2>/dev/null); $card_hint"
             else
-                own="$(own_cards "$card_repo")"
+                here="$(this_machine)"
+                own="$(own_cards "$card_repo" "$here")"
                 own="${own//$'\r'/}" # Windows' jq ends its lines with CRLF
+                away="${own%%$'\n'*}" own="${own#*$'\n'}"
                 [[ -n "$own" ]] ||
                     fail "$label commit includes code and the session transcript '${transcript:-none given}' could not be read to find its work card; $card_hint, naming the unreadable transcript"
+                if [[ "$own" == '{}' && -n "$away" ]]; then
+                    where="${here:+this is $here}"
+                    where="${where:-this session started it for another}"
+                    fail "$label commit includes code ($code) and another machine holds its work card: $away, and $where. Commit there, or once that session has ended take the card over with 'python3 scripts/cards.py start <n> ${here:-<machine>} $card_repo --anyway \"<why>\"' as a command of its own; $card_hint"
+                fi
                 [[ "$own" != '{}' ]] ||
                     fail "$label commit includes code ($code) and no work card started in this session is running for $card_repo. Find or make one with scripts/cards.py (list, new), run 'python3 scripts/cards.py start <n> <machine> $card_repo' as a command of its own, then commit; a card that is running already can be started again; $card_hint"
+                [[ -n "$here" ]] || card_unplaced+=("$label")
             fi
         fi
     fi
@@ -977,6 +1013,7 @@ skipped() {
 [[ ${#plan_skipped[@]} -gt 0 ]] && skipped KHE_PLAN_SKIP "without a reviewed plan on ${plan_skipped[*]}"
 [[ ${#card_skipped[@]} -gt 0 ]] && skipped KHE_CARD_SKIP "without a work card in ${card_skipped[*]}"
 [[ ${#card_unread[@]} -gt 0 ]] && msgs+=("commit-gate: GitHub was not reached, so no work card was checked for ${card_unread[*]}.")
+[[ ${#card_unplaced[@]} -gt 0 ]] && msgs+=("commit-gate: this machine is not one the gate knows, so the work card of ${card_unplaced[*]} was matched only to the machine this session's start named.")
 [[ ${#size_skipped[@]} -gt 0 ]] && skipped KHE_SIZE_SKIP "a file over 10 MB in ${size_skipped[*]}"
 if [[ ${#msgs[@]} -gt 0 ]]; then
     jq -n --arg m "$(printf '%s\n' "${msgs[@]}")" '{systemMessage: ($m | rtrimstr("\n"))}'

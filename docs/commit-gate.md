@@ -73,20 +73,25 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    same tree count too: work in a worktree.
 3. **A running work card.** While `repos/repos.yaml` opens with `cards: true`,
    a commit that may include code (as in point 2) needs a work card, a GitHub
-   issue in khe-meta (estate ADR-057), that is marked running at that moment
-   in this repo (its `**Töös:**` line, not its labels), and was started by a
-   command of this session: `python3 scripts/cards.py start <n> <machine> <repo>`, in an
-   earlier call than the commit. The root is `khe-workspace` on a card. One
-   card covers a piece of work, not one commit, and a card another session
-   left running on the same machine can be started again (from another machine,
-   after `stop` or with `--anyway`). The gate asks GitHub once per call,
-   through `cards.py gate`. When GitHub is not reached in five seconds the
-   commit passes and the operator is told (in Antigravity a `force_ask`); a
-   missing `gh`, a missing login, a rate limit or a missing Python blocks
-   with the reason. `KHE_CARD_SKIP="<reason>" git commit ...` skips only this
-   rule and is shown like the PR skip. A `plan_gate: false` repo needs no
-   card. The evidence shows that a card of this repo was running, not that it
-   is this change's card.
+   issue in khe-meta (estate ADR-057), that is marked running at that moment in
+   this repo on this machine (its `**Töös:**` line, not its labels), and was
+   started by a command of this session: `python3 scripts/cards.py start <n>
+   <machine> <repo>`, `--anyway "<why>"` in any place, in an earlier call than
+   the commit. A card that another machine holds is refused with that machine's
+   name. The gate knows macOS as `laptop`, Git Bash as `windows` and a Linux
+   whose host name is `agent-vm` as `agent-vm`; anywhere else the card must run
+   on the machine that the session's own `start` named, and the operator is
+   told. The root is `khe-workspace` on a card. One card covers a piece of
+   work, not one commit, and a card another session left running on the same
+   machine can be started again (from another machine, after `stop` or with
+   `--anyway`). The gate asks GitHub once per call, through `cards.py gate`.
+   When GitHub is not reached in five seconds the commit passes and the
+   operator is told (in Antigravity a `force_ask`); a missing `gh`, a missing
+   login, a rate limit or a missing Python blocks with the reason.
+   `KHE_CARD_SKIP="<reason>" git commit ...` skips only this rule and is shown
+   like the PR skip. A `plan_gate: false` repo needs no card. The evidence
+   shows that a card of this repo was running, not that it is this change's
+   card.
 4. **A reviewed plan before a large commit.** A code commit that may add
    more than 200 code lines (staged and unstaged against `HEAD`, a rename
    read at its new path, plus untracked code files; deleted lines, lock
@@ -94,10 +99,11 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    count nothing) needs a reviewed plan used in the session: a structured
    tool call, in the transcript or a subagent's, that names
    `plans/<name>.md` (a Claude Code `tool_use` input, an Antigravity
-   `tool_calls` argument), whose file in `repos/khe-meta/plans/` of the
-   root or the main checkout has a `**Plan review:** <number>` line. It is
-   checked after the review and before the personal-data scan, and the
-   transcript is read only over the line; none readable blocks.
+   `tool_calls` argument, the path with slashes or Windows' backslashes),
+   whose file in `repos/khe-meta/plans/` of the root or the main checkout has
+   a `**Plan review:** <number>` line. It is checked after the review and
+   before the personal-data scan, and the transcript is read only over the
+   line; none readable blocks.
    `KHE_PLAN_SKIP="<reason>" git commit ...` skips only this rule and is
    shown to the operator like the PR skip (in Antigravity a `force_ask`);
    it may stand beside the other skips. A repo marked `plan_gate: false`
