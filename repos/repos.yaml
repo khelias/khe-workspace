@@ -17,7 +17,7 @@
 # personal-data scan reads.
 # cards: true makes the gate ask for a running work card before a code commit
 # (scripts/cards.py, docs/commit-gate.md); anything else turns that rule off.
-cards: false
+cards: true
 repos:
   - name: khe-meta
     url: https://github.com/khelias/khe-meta.git
