@@ -6,7 +6,8 @@ stands. This file is the only home of the label names.
   cards.py new "<title>" --first "<what is wanted, how long>" [--repo <name>]...
            [--plan <name>] [--parent <n>] [--step "<text>"]... [--text "<more>"]
            [--blocked-by <n>]... [--agent] [--yours]
-  cards.py start <n> <laptop|agent-vm|windows> <repo>...   an agent works on it now
+  cards.py start <n> <laptop|agent-vm|windows> <repo>... [--anyway "<why>"]
+                                         an agent works on it now
   cards.py tick <n> <step number>...
   cards.py note <n> "<where it stands>"
   cards.py yours <n> "<what the operator does, how long>"
@@ -325,13 +326,20 @@ def cmd_start(a):
     c = need_open(a.number)
     if c.blockers:
         raise Refused(f"#{c.number} waits for " + ", ".join(f"#{b}" for b in c.blockers))
+    reason = (a.anyway or "").replace("<!--", "").replace("-->", "").strip()
+    if c.state == RUNNING and c.work and c.work[0] != a.machine and not reason:
+        raise Refused(
+            f"#{c.number} already runs on {c.work[0]} since {c.work[1]}; "
+            '`stop` it first, or say --anyway "<why>"'
+        )
     repos = list(dict.fromkeys(((c.work[2] if c.work else []) if c.state == RUNNING else []) + a.repo))
     why, notes = clash(c, repos)
     if why:
         raise Refused(why)
     work = f"**Töös:** {a.machine} {datetime.date.today().isoformat()} {' '.join(repos)}"
+    note = "\n\n".join(filter(None, [note_of(c.body), reason])) if reason else None
     try:
-        after = change(c, RUNNING, body=with_block(with_wish(c.body), work=work), add_repos=repos)
+        after = change(c, RUNNING, body=with_block(with_wish(c.body), work=work, note=note), add_repos=repos)
         # Another session may have started its card between the look and the write.
         why = c.plan and clash(c, repos)[0]
     except (Unreachable, ApiError) as e:
@@ -519,8 +527,19 @@ def cmd_check(_):
 
 
 def cmd_gate(_):
-    """For the commit gate: the repos each running card runs in, and its plan."""
-    print(json.dumps({str(c.number): {"repos": c.work[2] if c.work else [], "plan": c.plan} for c in running_cards()}))
+    """For the commit gate: the repos each running card runs in, its machine and its plan."""
+    print(
+        json.dumps(
+            {
+                str(c.number): {
+                    "repos": c.work[2] if c.work else [],
+                    "machine": c.work[0] if c.work else None,
+                    "plan": c.plan,
+                }
+                for c in running_cards()
+            }
+        )
+    )
 
 
 def cmd_labels(_):
@@ -549,7 +568,7 @@ def parser():
     verb("new", cmd_new, ("title", {}), ("--first", {"required": True}), ("--repo", many), ("--plan", {}),
          ("--parent", {"type": int}), ("--step", many), ("--text", {}), ("--blocked-by", {**many, "type": int}),
          ("--agent", {"action": "store_true"}), ("--yours", {"action": "store_true"}))
-    verb("start", cmd_start, number, ("machine", {"choices": MACHINES}), ("repo", {"nargs": "+"}))
+    verb("start", cmd_start, number, ("machine", {"choices": MACHINES}), ("repo", {"nargs": "+"}), ("--anyway", {}))
     verb("tick", cmd_tick, number, ("step", {"type": int, "nargs": "+"}))
     verb("note", cmd_note, number, text)
     verb("yours", hand(None, True), number, text)

@@ -74,7 +74,8 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    command of this session: `python3 scripts/cards.py start <n> <machine> <repo>`, in an
    earlier call than the commit. The root is `khe-workspace` on a card. One
    card covers a piece of work, not one commit, and a card another session
-   left running can be started again. The gate asks GitHub once per call,
+   left running on the same machine can be started again (from another machine,
+   after `stop` or with `--anyway`). The gate asks GitHub once per call,
    through `cards.py gate`. When GitHub is not reached in five seconds the
    commit passes and the operator is told (in Antigravity a `force_ask`); a
    missing `gh`, a missing login, a rate limit or a missing Python blocks

@@ -262,6 +262,24 @@ class Overlap(Case):
         self.hub.add(2)
         self.assertIn("#1 runs in khe-study too", self.fine("start", 2, "laptop", "khe-study"))
 
+    def test_a_running_card_cannot_be_taken_by_another_machine(self):
+        self.hub.running(1, repos="khe-study")
+        self.fine("note", 1, "Pool tehtud")
+        code, said = self.run_("start", 1, "windows", "khe-study")
+        self.assertEqual(code, 1, said)
+        for words in ("already runs on laptop since 2026-12-27", "`stop`", "--anyway"):
+            self.assertIn(words, said)
+        self.assertEqual(self.card(1).work, ("laptop", "2026-12-27", ["khe-study"]))
+        self.refused("already runs on laptop", "start", 1, "windows", "khe-study", "--anyway", "   ")
+        self.fine("start", 1, "laptop", "khe-sites")
+        self.assertEqual(self.card(1).work[0::2], ("laptop", ["khe-study", "khe-sites"]))
+        self.fine("start", 1, "windows", "khe-study", "--anyway", "Maci sessioon kinni")
+        self.assertEqual(self.card(1).work[0::2], ("windows", ["khe-study", "khe-sites"]))
+        self.assertEqual(cards.note_of(self.card(1).body), "Pool tehtud\n\nMaci sessioon kinni")
+        self.fine("stop", 1)
+        self.fine("start", 1, "laptop", "khe-study")
+        self.assertEqual(self.card(1).work[0::2], ("laptop", ["khe-study"]))
+
     def test_plans_in_other_repos_are_not_counted(self):
         for n in (1, 2, 3):
             self.hub.running(n, repos="khe-meta", plan=f"p{n}")
@@ -284,7 +302,13 @@ class Reading(Case):
         self.hub.add(2)
         self.hub.running(3)
         self.hub.issues[3]["labels"]["nodes"].append({"name": "repo:khe-sites"})
-        self.assertEqual(json.loads(self.fine("gate")), {"1": {"repos": ["khe-study"], "plan": "a"}, "3": {"repos": ["khe-study"], "plan": None}})
+        self.assertEqual(
+            json.loads(self.fine("gate")),
+            {
+                "1": {"repos": ["khe-study"], "machine": "laptop", "plan": "a"},
+                "3": {"repos": ["khe-study"], "machine": "laptop", "plan": None},
+            },
+        )
 
     def test_list_groups(self):
         self.hub.add(1, yours=True)
