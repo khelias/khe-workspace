@@ -20,8 +20,9 @@ name, age or kinship, since the repo is public. Then see whether it changes
 The game the operator names, else the first in the README's list. Read its
 whole page, then the ADR points and the code it leans on. The first step under
 "Next" is the candidate; what a child or the operator has said since goes
-before it. `git worktree list` and the root's `scripts/workspace.sh running` show
-whether another session holds the game: then ask, or take the next one.
+before it. `git worktree list` and the root's `scripts/cards.py list` show
+whether another session holds the game: then ask, or take the next one. The
+step gets its own card there (`new`, `start`), named after the game.
 
 ## 2. Play before you touch it
 
@@ -72,6 +73,8 @@ write `script`, never `a child`.
 - In the change's own commit: the page (Ladder, Seen, Tried, Next, never more
   than three steps) and the README's line; `src/games/__tests__/pages.test.ts`
   checks the form.
+- Until the operator has played it the card stands at `review`, then `done`;
+  the card "Lallipalli järgmine mäng" stays open for the next step.
 - Two steps on one game in a row without a child having played between them is
   one too many: take another game.
 

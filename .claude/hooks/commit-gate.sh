@@ -15,6 +15,9 @@
 # reviewed plan in the session: a tool call naming plans/<name>.md whose file
 # in repos/khe-meta has a **Plan review:** count; KHE_PLAN_SKIP="<reason>"
 # skips only that rule, and a repo marked `plan_gate: false` is not sized.
+# With `cards: true` in repos/repos.yaml a code commit also needs a work card
+# (scripts/cards.py) that this session started and that is marked running for
+# the repo; KHE_CARD_SKIP="<reason>" skips only that rule.
 # A file over 10 MB is refused in every repo, since history keeps it for good;
 # KHE_SIZE_SKIP="<reason>" skips only that rule. Any call that skips git hooks
 # (--no-verify or -n on commit, --no-verify on push, a core.hooksPath
@@ -427,7 +430,7 @@ walk "$commit_re"
 # variable cannot trigger it. An empty value, which $scan reads with its
 # quotes dropped, does not skip. A skip covers every
 # repo the call commits in.
-review_skip= pr_skip= plan_skip= size_skip=
+review_skip= pr_skip= plan_skip= size_skip= card_skip=
 skip_re="(^|[;&|(])[[:space:]]*((KHE_[A-Z]+_SKIP=[^[:space:];&|]*[[:space:]]+)+)([^[:space:];&|]*/)?${git_core}commit([[:space:]]|;|\$)"
 skip_set() {
     [[ "$1" =~ (^|[[:space:]])$2=([^[:space:]]+) ]] &&
@@ -440,6 +443,7 @@ while [[ "$rest" =~ $skip_re ]]; do
     skip_set "$vars" KHE_PR_SKIP && pr_skip=1
     skip_set "$vars" KHE_PLAN_SKIP && plan_skip=1
     skip_set "$vars" KHE_SIZE_SKIP && size_skip=1
+    skip_set "$vars" KHE_CARD_SKIP && card_skip=1
     rest="${rest#*"$m"}"
 done
 # The reason is read from $cmd, where its quotes are intact, but only as a
@@ -448,9 +452,9 @@ reason_of() {
     local re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)[[:space:]]+)*$1=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
     [[ "$cmd" =~ $re ]] && unquote "${BASH_REMATCH[4]}"
 }
-pr_skipped=() plan_skipped=() size_skipped=()
+pr_skipped=() plan_skipped=() size_skipped=() card_skipped=() card_unread=()
 transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
-review= plan=
+review= plan= cards= cards_rc=
 # The main transcript and its subagents' files, when the main one exists.
 transcript_files=()
 if [[ -n "$transcript" && -f "$transcript" ]]; then
@@ -490,7 +494,8 @@ review_state() {
 # A reviewed plan: a tool call naming plans/<name>.md, in a Claude Code
 # tool_use input or an Antigravity tool_calls argument (JSON-quoted), where
 # <name>.md has a Plan review count in khe-meta, this root's or the main
-# checkout's. Names hold no slash, so only the plans folder is read.
+# checkout's. Names hold no slash, so only the plans folder is read. With $1,
+# a JSON list of plan names, only those count.
 plan_state() {
     local rc reviewed d
     rc="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
@@ -498,12 +503,46 @@ plan_state() {
         [[ -d "$d" ]] && grep -l '^\*\*Plan review:\*\* [0-9]' "$d"/*.md 2>/dev/null
     done | sed 's#.*/##' | jq -R -n -c '[inputs] | map({key: ., value: true}) | from_entries')"
     [[ -n "$reviewed" ]] || reviewed='{}'
+    [[ -z "${1:-}" ]] ||
+        reviewed="$(jq -c --argjson only "$1" 'with_entries(select(.key[:-3] as $k | $only | index($k)))' <<<"$reviewed")"
     transcript_has 'any(((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
                          | select(.type == "tool_use" and .input.command != $cmd) | .input),
                         (.tool_calls | arrays | .[] | objects | .args))
                        | .. | strings
                        | scan("(?:^|[^A-Za-z0-9._-])plans/([A-Za-z0-9_-][A-Za-z0-9._-]*[.]md)(?![A-Za-z0-9._-])")[0];
                    $want[.] == true)' "$reviewed"
+}
+
+# The running cards as {"<number>": {"repos": [...], "plan": ...}}, fetched once.
+# cards.py gives up on GitHub after five seconds and exits 3 when it was not
+# reached, 4 when gh is missing or not signed in.
+read_cards() {
+    [[ -z "$cards_rc" ]] || return 0
+    local py=python3
+    command -v python3 >/dev/null 2>&1 || py=python
+    cards="$("$py" "$root/scripts/cards.py" gate 2>"$tmp_root/cards.err" </dev/null)"
+    cards_rc=$?
+    [[ $cards_rc -ne 0 ]] || jq -e 'type == "object"' <<<"$cards" >/dev/null 2>&1 || cards_rc=5
+}
+
+# The running cards for repo $1 that an earlier command in this session
+# started, as {"<number>": <plan or null>}; nothing when no transcript line
+# parses. Only a command counts: the number in prose or in a file does not.
+own_cards() {
+    local started
+    [[ ${#transcript_files[@]} -gt 0 ]] || return 0
+    started="$(jq -R -n -c --arg cmd "$cmd" '
+        reduce (inputs | fromjson? | objects) as $o (null;
+            (. // []) + [$o
+                | ((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
+                    | select(.type == "tool_use") | .input | objects | .command | strings),
+                   (.tool_calls | arrays | .[] | objects | select(.name == "run_command") | .args | objects | .CommandLine | strings))
+                | select(. != $cmd and . != ($cmd | tojson))
+                | scan("cards\\.py[\"\u0027\\\\]*\\s+start\\s+[\"\u0027\\\\]*#?([0-9]+)(?![0-9])")[0]])
+    ' "${transcript_files[@]}" 2>/dev/null)"
+    [[ -n "$started" && "$started" != null ]] || return 0
+    jq -c --argjson started "$started" --arg repo "$1" \
+        'with_entries(select((.key as $n | $started | index($n)) and (.value.repos | index($repo))) | .value |= .plan)' <<<"$cards"
 }
 
 # Files that are not code to the review and plan rules: docs and images.
@@ -615,6 +654,34 @@ gate() {
             fail "$label commit includes code ($code) and no review ran in this session. Run /code-review in Claude Code, or the code-reviewer subagent in Antigravity, fix confirmed findings, then commit; files from another session in this tree need a worktree; $skip_hint"
     fi
 
+    # Work state lives on cards (estate ADR-057), so code belongs to one that is
+    # running. The root is khe here and khe-workspace on a card. Without GitHub
+    # the commit passes and the operator is told; a missing login is refused.
+    own=
+    if [[ -n "$code" && "$(yaml_key plan_gate)" != "false" ]] &&
+        grep -qE '^cards:[[:space:]]*true[[:space:]]*$' "$root/repos/repos.yaml" 2>/dev/null; then
+        card_repo="$name"
+        [[ "$name" != khe ]] || card_repo=khe-workspace
+        card_hint="to skip deliberately, prefix the commit with KHE_CARD_SKIP=\"<reason>\" and tell the operator why"
+        if [[ -n "$card_skip" ]]; then
+            card_skipped+=("$label")
+        else
+            read_cards
+            if [[ $cards_rc -eq 3 ]]; then
+                card_unread+=("$label")
+            elif [[ $cards_rc -ne 0 ]]; then
+                fail "the running work cards could not be read, so $label commit cannot be matched to one: $(head -c 400 "$tmp_root/cards.err" 2>/dev/null); $card_hint"
+            else
+                own="$(own_cards "$card_repo")"
+                own="${own//$'\r'/}" # Windows' jq ends its lines with CRLF
+                [[ -n "$own" ]] ||
+                    fail "$label commit includes code and the session transcript '${transcript:-none given}' could not be read to find its work card; $card_hint, naming the unreadable transcript"
+                [[ "$own" != '{}' ]] ||
+                    fail "$label commit includes code ($code) and no work card started in this session is running for $card_repo. Find or make one with scripts/cards.py (list, new), run 'python3 scripts/cards.py start <n> <machine> $card_repo' as a command of its own, then commit; a card that is running already can be started again; $card_hint"
+            fi
+        fi
+    fi
+
     # A change this large wants a reviewed plan. Added lines only: staged and
     # unstaged against the base (a rename read at its new path), plus every
     # untracked code file; lock files and binaries count nothing.
@@ -643,13 +710,15 @@ gate() {
             if [[ -n "$plan_skip" ]]; then
                 plan_skipped+=("$label ($added lines)")
             else
-                [[ -n "$plan" ]] || plan="$(plan_state)"
+                # With a card known, only the plan that card names counts.
+                [[ -n "$plan" && -z "$own" ]] ||
+                    plan="$(plan_state "${own:+$(jq -c '[.[] | strings]' <<<"$own")}")"
                 [[ -n "$plan" ]] || plan=unreadable
                 plan_hint="to skip deliberately, prefix the commit with KHE_PLAN_SKIP=\"<reason>\" and tell the operator why"
                 [[ "$plan" == unreadable ]] &&
                     fail "$label commit may add $added code lines, over 200, and the session transcript '${transcript:-none given}' could not be read to find a reviewed plan; $plan_hint, naming the unreadable transcript"
                 [[ "$plan" == yes ]] ||
-                    fail "$label commit may add $added code lines, over 200, and no tool call in this session named a repos/khe-meta/plans/<name>.md with a **Plan review:** count. Plan a change this large in plan mode with the plan-file skill and its plan-reviewer; lines from another session in this tree need a worktree; $plan_hint"
+                    fail "$label commit may add $added code lines, over 200, and no tool call in this session named a repos/khe-meta/plans/<name>.md with a **Plan review:** count. Plan a change this large in plan mode with the plan-file skill and its plan-reviewer${own:+, and commit under the card that names it}; lines from another session in this tree need a worktree; $plan_hint"
             fi
         fi
     fi
@@ -779,6 +848,8 @@ skipped() {
 }
 [[ ${#pr_skipped[@]} -gt 0 ]] && skipped KHE_PR_SKIP "without a pull request on ${pr_skipped[*]}"
 [[ ${#plan_skipped[@]} -gt 0 ]] && skipped KHE_PLAN_SKIP "without a reviewed plan on ${plan_skipped[*]}"
+[[ ${#card_skipped[@]} -gt 0 ]] && skipped KHE_CARD_SKIP "without a work card in ${card_skipped[*]}"
+[[ ${#card_unread[@]} -gt 0 ]] && msgs+=("commit-gate: GitHub was not reached, so no work card was checked for ${card_unread[*]}.")
 [[ ${#size_skipped[@]} -gt 0 ]] && skipped KHE_SIZE_SKIP "a file over 10 MB in ${size_skipped[*]}"
 if [[ ${#msgs[@]} -gt 0 ]]; then
     jq -n --arg m "$(printf '%s\n' "${msgs[@]}")" '{systemMessage: ($m | rtrimstr("\n"))}'

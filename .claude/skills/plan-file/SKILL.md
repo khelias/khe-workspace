@@ -12,20 +12,18 @@ it working and Close out stay there, since they apply to every change.
   command. Plan files land in `repos/khe-meta/plans/` (`plansDirectory`).
   The operator does not switch modes: when a task needs a plan, enter plan
   mode yourself with the `EnterPlanMode` tool rather than planning in chat.
-  The header is `**Status:**`, starting with one of `planned approved
-  running waiting review paused done partly superseded` (`paused` names
-  what it waits for, so a pause is never free text after another word);
-  `**Plan review:**`;
-  `**Autonomy:** agent to done | agent to PR | needs you`, how far the
-  agent may take it alone; and `**From you:** none | before: <what> |
-  after: <what>`, what only the operator can do, one or more items. The
-  plan file is the one record of its work: an operator step it needs goes
-  in From you, not in `ROADMAP.md` Waiting. A plan is **ready** when it has
-  a Plan review count, no open question, From you `none` or `after:` and a
-  `## Run` section; only a ready plan starts without the operator in the
-  session. **Startable**, which `next` starts on the operator's word: ready,
-  Status `planned`, `approved`, or `partly` with agent steps open, and
-  Autonomy not `needs you`. Under the
+  The header is `**Card:** #<n>` and `**Plan review:**`. The plan says how;
+  where it stands is on its card only (estate ADR-057): the state, what the
+  operator must do, and the steps as a checklist, so the plan numbers its
+  steps and ticks none. Make the card with the plan, outside the sandbox:
+  `python3 scripts/cards.py new "<title>" --first "<what, how long>" --plan
+  <name> --repo <repo>... --step "<text>"...`, all in plain Estonian, with
+  `--yours` when it waits for the operator, `--blocked-by <n>` when for
+  other work, and `--agent` when the agent may take it to the end alone. A
+  plan is **ready** when it has a Plan review count, no open question and a
+  `## Run` section. **Startable**, which `next` starts on the operator's
+  word: ready, and its card is labelled `agent saab ise`, not blocked and
+  not the operator's turn. Under the
   header the plan opens with a
   `**TL;DR:**` of two to four plain sentences in the shape of a PR's
   (`AGENTS.md` "Who runs what"): what changes and what the operator will
@@ -65,7 +63,7 @@ it working and Close out stay there, since they apply to every change.
   not style. Verify
   each finding, fix the plan for the real ones, say which
   were dropped, and write `**Plan review:** <n> (<d> dropped)` under the
-  plan's Status for `retro`'s Caught line to copy. Plan mode names the file with a random slug and allows no
+  plan's Card line for `retro`'s Caught line to copy. Plan mode names the file with a random slug and allows no
   other edits, so after leaving it rename the file (`git mv` once
   committed) to a descriptive kebab-case name (`n8n-removal.md`) before
   the `/goal` line names it, then commit and push it (root `AGENTS.md`,
@@ -98,20 +96,15 @@ it working and Close out stay there, since they apply to every change.
   that model as `start_session`'s `model`, so the session starts on it
   rather than on the app's last pick. Pick the model before the session
   starts, since switching models inside a session drops the earlier thinking.
-  A `/goal` run marks what it is changing, because neither machine can see
-  the other's running work. Before its first edit it pulls khe-meta, reads
-  the `**Running:**` lines in `plans/*.md`, and stops to ask the operator
-  when another plan names a repo this run will change, or when the running
-  lines already reach the limit in `AGENTS.md` "Who runs what". It then writes
-  `**Running:** <laptop|agent-vm|windows> <YYYY-MM-DD> <repo> [<repo> ...]` under
-  the plan's Status, leaving khe-meta out of the list, commits and pushes
-  that file at once, reads the lines again after the push, and stops to ask
-  the operator on an overlap. `retro` removes the line.
-  A run that stops for the operator writes it down before it ends the
-  turn: Status `waiting` with From you `before: <what>`, or `review` when a
-  build waits for the operator's look; it removes its Running line, so a
-  waiting plan holds no slot, and commits and pushes khe-meta. The run
-  that resumes writes the line again.
+  A run marks what it is changing, because neither machine can see the
+  other's running work: before its first edit `python3 scripts/cards.py start
+  <n> <laptop|agent-vm|windows> <repo>...`, leaving khe-meta out. It refuses a
+  blocked card, a fourth one with a plan and a repo where another plan runs:
+  then ask the operator. `tick <n> <step>` follows each finished step.
+  A run that stops for the operator says so on the card before it ends the
+  turn: `yours <n> "<what, how long>"`, or `review` when a build waits for
+  the operator's look. Either frees the slot; the run that resumes calls
+  `start` again.
 - **Check against the plan** at the end of a `/goal` run, before the
   review: the `plan-checker` agent, called without a `model` parameter,
   compares the diff to the plan file.

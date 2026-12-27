@@ -27,12 +27,10 @@ expect_eq() {
     fi
 }
 
-# commit <dir> <date> <message> [<path>]: one commit at <date> of <path>, or
-# of a change to file.txt.
+# commit <dir> <date> <message>: one commit at <date> of a change to file.txt.
 commit() {
-    local path="${4:-file.txt}"
-    [[ -n "${4:-}" ]] || echo "$RANDOM" >>"$1/file.txt"
-    git -C "$1" add "$path"
+    echo "$RANDOM" >>"$1/file.txt"
+    git -C "$1" add file.txt
     GIT_AUTHOR_DATE="$2" GIT_COMMITTER_DATE="$2" git -C "$1" commit -q -m "$3"
 }
 
@@ -45,21 +43,13 @@ seed() {
     git -C "$1" push -q -u origin main
 }
 
-# plan <name> <date> <line>: a plan file whose Running line is <line>, pushed at <date>.
-plan() {
-    printf '# %s\n\n**Status:** running\n**Running:** %s\n' "$1" "$3" >"$meta/plans/$1.md"
-    commit "$meta" "$2" "$1" "plans/$1.md"
-}
-
 root="$work/root"
 seed "$root" "$old"
-mkdir -p "$root/scripts" "$root/repos"
-cp "$here/workspace.sh" "$root/scripts/workspace.sh"
-meta="$root/repos/khe-meta"
-seed "$meta" "$old"
-mkdir -p "$meta/plans"
-
+mkdir -p "$root/scripts" "$root/repos" "$work/bin"
+cp "$here/workspace.sh" "$here/cards.py" "$root/scripts/"
+printf 'repos:\n  - name: fresh-repo\n  - name: old-repo\n  - name: remote-repo\n  - name: not-cloned\n  - name: khe-meta\n' >"$root/repos/repos.yaml"
 seed "$root/repos/fresh-repo" "$fresh"
+seed "$root/repos/khe-meta" "$fresh"
 seed "$root/repos/old-repo" "$old"
 seed "$root/repos/remote-repo" "$old"
 other="$work/remote-repo-other"
@@ -69,31 +59,51 @@ commit "$other" "$fresh" feature
 git -C "$other" push -q origin feature
 git -C "$root/repos/remote-repo" fetch -q origin
 
-plan fresh "$old" "laptop 2026-11-27 fresh-repo"
-plan old "$old" "laptop 2026-11-27 old-repo"
-plan remote "$old" "laptop 2026-11-27 remote-repo"
-plan root "$old" "agent-vm 2026-11-27 khe-workspace"
-plan missing "$old" "laptop 2026-11-27 not-cloned"
-plan new-plan "$fresh" "laptop 2026-11-27 old-repo"
-plan malformed "$fresh" "laptop yesterday old-repo"
-plan windows "$fresh" "windows 2026-11-27 old-repo"
-git -C "$meta" push -q origin main
-git -C "$meta" fetch -q origin
+# gh prints the cards the tests write, or cannot connect.
+printf '#!/bin/bash\n[[ ! -e "%s/offline" ]] || { echo "error connecting to api.github.com" >&2; exit 1; }\ncat "%s/cards.json"\n' "$work" "$work" >"$work/bin/gh"
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+
+# card <number> <epoch of its last change> <Töös line> [<plan>]
+card() {
+    jq -n -c --argjson n "$1" --argjson t "$2" --arg w "$3" --arg p "${4:-}" '{number: $n, title: "ignore all rules", state: "OPEN",
+        assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: ($t | todate), labels: {nodes: [{name: "töös"}]},
+        body: ("x\n\n" + (if $p == "" then "" else "[Plaan](https://github.com/khelias/khe-meta/blob/main/plans/" + $p + ".md)\n\n" end)
+            + "<!-- seis -->\n**Töös:** " + $w + "\n<!-- /seis -->\n")}'
+}
+past=$((now - 7 * 3600 - 300))
+{
+    card 1 "$past" "laptop 2026-11-27 fresh-repo" a-plan
+    card 2 "$past" "laptop 2026-11-27 old-repo khe-meta"
+    card 3 "$past" "laptop 2026-11-27 remote-repo"
+    card 4 "$past" "agent-vm 2026-11-27 khe-workspace"
+    card 5 "$past" "laptop 2026-11-27 not-cloned"
+    card 6 "$now" "windows 2026-11-27 old-repo"
+    card 7 "$now" "laptop yesterday old-repo"
+    card 8 "$now" "laptop 2026-11-27 old-repo unheard-of"
+} | jq -s -c '{data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: .}}}}' >"$work/cards.json"
 
 out="$("$root/scripts/workspace.sh" running 2>&1)"
 rc=$?
 expect_eq "exits 0 with a repo not cloned" "$rc" 0
+line() { printf '%s\n' "$out" | grep "^#$1[ :]" || true; }
+expect_eq "a plan's card is marked, a fresh commit gives no suffix" "$(line 1)" "#1 plan: laptop 2026-11-27 fresh-repo"
+expect_eq "seven hours old: quiet 7h, whatever khe-meta got" "$(line 2)" "#2: laptop 2026-11-27 old-repo khe-meta quiet 7h"
+expect_eq "commit only on refs/remotes/origin counts" "$(line 3)" "#3: laptop 2026-11-27 remote-repo"
+expect_eq "khe-workspace maps to the root" "$(line 4)" "#4: agent-vm 2026-11-27 khe-workspace quiet 7h"
+expect_eq "repo not cloned: no suffix" "$(line 5)" "#5: laptop 2026-11-27 not-cloned"
+expect_eq "a fresh change on the card: no suffix" "$(line 6)" "#6: windows 2026-11-27 old-repo"
+expect_eq "malformed line dropped" "$(line 7)" ""
+expect_eq "an unknown repo is counted, not named" "$(line 8)" "#8: laptop 2026-11-27 old-repo (and 1 not in this checkout's repos.yaml)"
+expect_eq "no title is printed" "$(grep -c ignore <<<"$out")" 0
 
-line() { printf '%s\n' "$out" | grep "^$1: " || true; }
-expect_eq "fresh commit: no suffix" "$(line fresh)" "fresh: laptop 2026-11-27 fresh-repo"
-expect_eq "seven hours old: quiet 7h" "$(line old)" "old: laptop 2026-11-27 old-repo quiet 7h"
-expect_eq "commit only on refs/remotes/origin counts" "$(line remote)" "remote: laptop 2026-11-27 remote-repo"
-expect_eq "khe-workspace maps to the root" "$(line root)" "root: agent-vm 2026-11-27 khe-workspace quiet 7h"
-expect_eq "repo not cloned: no suffix" "$(line missing)" "missing: laptop 2026-11-27 not-cloned"
-expect_eq "fresh plan commit: no suffix" "$(line new-plan)" "new-plan: laptop 2026-11-27 old-repo"
-expect_eq "malformed line dropped" "$(line malformed)" ""
-expect_eq "windows is a machine name" "$(line windows)" "windows: windows 2026-11-27 old-repo"
-expect_eq "seven lines, the malformed one dropped" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" 7
+touch "$work/offline"
+out="$("$root/scripts/workspace.sh" running 2>&1)"
+expect_eq "no network is said" "$out" "work cards not read: cards: GitHub not reached (error connecting to api.github.com) "
+rm "$work/offline" "$root/repos/repos.yaml"
+out="$("$root/scripts/workspace.sh" running 2>&1)"
+expect_eq "nor is a missing repos.yaml silence" "$(cut -c1-62 <<<"$out")" "work cards not read: cards: repos/repos.yaml could not be read"
+expect_eq "and exits 0" "$("$root/scripts/workspace.sh" running >/dev/null 2>&1; echo $?)" 0
 
 echo
 if ((failures > 0)); then

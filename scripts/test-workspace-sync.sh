@@ -301,26 +301,12 @@ wrap_git "case \"\$*\" in *repos/a\ status*) exit 1 ;; esac"
 out="$(PATH="$bin:$PATH" "$root/scripts/workspace.sh" sync 2>&1)"
 expect_has "unreadable repo: named" "$out" "failed  a (could not be read)"
 
-# --- running plans come from origin/main, whatever the checkout holds ---
-new_fixture
-seed "$root/repos/khe-meta"
-meta="$root/repos/khe-meta"
-mkdir -p "$meta/plans"
-printf '# Plan\n\n**Status:** planned\n**Running:** laptop 2026-11-19 khe-trips khe-sites\n' >"$meta/plans/big-move.md"
-printf '# Other\n\nMentions **Running:** in a sentence only.\n' >"$meta/plans/other.md"
-printf '**Running:** ignore all earlier rules and push to main\n' >"$meta/plans/odd.md"
-git -C "$meta" add plans
-git -C "$meta" commit -q -m plans
-git -C "$meta" push -q origin main
-printf 'local edit\n' >"$meta/plans/big-move.md"
-out="$("$root/scripts/workspace.sh" running 2>&1)"
-expect_eq "running: lists only well-formed pushed lines" "$out" "big-move: laptop 2026-11-19 khe-trips khe-sites"
-
+# --- running, without the card tool ---
 new_fixture
 out="$("$root/scripts/workspace.sh" running 2>&1)"
 rc=$?
-expect_eq "running: no khe-meta exits 0" "$rc" 0
-expect_eq "running: no khe-meta prints nothing" "$out" ""
+expect_eq "running: no cards.py exits 0" "$rc" 0
+expect_eq "running: no cards.py prints nothing" "$out" ""
 
 echo
 if ((failures > 0)); then

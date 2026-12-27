@@ -34,7 +34,7 @@ chain in run order, cleanup included, split only for a check
   others' changes use a `repos/<name>` worktree, its dependencies installed.
 - Commit freely; right before a push `git fetch`, check it is not behind;
   others' commits in `git log --oneline @{u}..` go too, unless they wait for the
-  operator's look or another plan's `**Running:**` names the repo; report them.
+  operator's look or another running card names the repo; report them.
 - khe-meta (private, docs only) is pushed after each commit, others' included,
   so plans reach the other machine; rebase when behind, stop on a conflict.
 - A `pr: true` repo (`repos/repos.yaml`) takes agent work through a PR whose
@@ -47,13 +47,13 @@ chain in run order, cleanup included, split only for a check
   to four plain sentences (what one notices, what could go wrong, how to undo
   it), then the checks and the estate ADR; no code, file lists or khe-meta
   links: it is public. The report gives the link and the TL;DR in Estonian.
-- What only the operator can do is written down before stopping, in the plan's
-  `**From you:**` line or else under **Waiting** in `repos/khe-meta/ROADMAP.md`,
-  which keeps only planless, audit and recurring items and those of plans closed
-  before 2026-11-27. A service or scheduled job switched off or on goes in the
-  plan's Status in the same step, else under Waiting.
-- At most three plans run (`scripts/workspace.sh running`, quiet ones count
-  until cleared); a `/goal` run asks on a fourth, "Pane tööd käima" fills gaps.
+- **Open work stands on cards**, GitHub issues in khe-meta, and nowhere else
+  ([estate ADR-057](https://github.com/khelias/khe-architecture/blob/main/decisions/057-work-state-lives-on-cards-in-one-private-repo.md));
+  a plan says only how. `python3 scripts/cards.py` (`-h`): before the first edit
+  of code work `list`, `new` if it has no card, `start`; then `tick`, `done`.
+  Before stopping, the operator's step goes on it (`yours`, `review`), as does a
+  service or job switched off or on (`note`). At most three with a plan run; the
+  label `öösel` is the operator's alone to add.
 - Before writing, ask only what changes the result and no code, doc, transcript
   or default answers; take a clearly better, easily undone option and report it.
   Always ask about money, prints, deletions, looks, wording and Boundaries.
@@ -67,10 +67,10 @@ push. In full: [docs/commit-gate.md](docs/commit-gate.md).
 
 - **`git commit` is gated**: the gate runs the repo's `check:` first, so do not
   run it yourself; fix a failure, never work around the gate.
-- **A code commit needs a code review**, and over 200 added code lines a
-  reviewed plan, in the session; **a file over 10 MB is refused**. Others' dirty
-  files count. `KHE_REVIEW_SKIP`, `KHE_PLAN_SKIP` and `KHE_SIZE_SKIP="<reason>"`
-  skip each: tell the operator why.
+- **A code commit needs a code review, a running card** of its repo started in
+  the session, and over 200 added code lines that card's reviewed plan; **a file
+  over 10 MB is refused**. Others' dirty files count. `KHE_REVIEW_SKIP`,
+  `KHE_CARD_SKIP`, `KHE_PLAN_SKIP`, `KHE_SIZE_SKIP="<reason>"`: tell why.
 - **`pr: true` repos stay off `main`**: `git switch -c <branch>` as its own call
   first; `KHE_PR_SKIP="<reason>"` for an emergency. Stage by path, a khe-meta
   plan file in its own commit; `cd` first or `git -C`. Force pushes, admin
@@ -80,8 +80,8 @@ push. In full: [docs/commit-gate.md](docs/commit-gate.md).
   commits are not caught, so judge those yourself.
 - **The gate reads only the command line**, not git in quotes (`ssh "..."`,
   `bash -c '...'`), a script or an alias: never commit or push on docker-vm.
-- **Session start syncs the repos.** A `**Running:**` line it lists means a plan
-  is changing the repos it names: ask the operator before changing one.
+- **Session start syncs the repos.** A card it lists is work running in the
+  repos it names: change those in a worktree, and for a plan ask first.
 
 ## Judgement
 

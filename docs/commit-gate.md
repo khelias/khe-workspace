@@ -67,7 +67,22 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    empty value or a mention inside a message does not. No readable
    transcript blocks a code commit. Another session's dirty files in the
    same tree count too: work in a worktree.
-3. **A reviewed plan before a large commit.** A code commit that may add
+3. **A running work card.** While `repos/repos.yaml` opens with `cards: true`,
+   a commit that may include code (as in point 2) needs a work card, a GitHub
+   issue in khe-meta (estate ADR-057), that is marked running at that moment
+   in this repo (its `**Töös:**` line, not its labels), and was started by a
+   command of this session: `python3 scripts/cards.py start <n> <machine> <repo>`, in an
+   earlier call than the commit. The root is `khe-workspace` on a card. One
+   card covers a piece of work, not one commit, and a card another session
+   left running can be started again. The gate asks GitHub once per call,
+   through `cards.py gate`. When GitHub is not reached in five seconds the
+   commit passes and the operator is told (in Antigravity a `force_ask`); a
+   missing `gh`, a missing login, a rate limit or a missing Python blocks
+   with the reason. `KHE_CARD_SKIP="<reason>" git commit ...` skips only this
+   rule and is shown like the PR skip. A `plan_gate: false` repo needs no
+   card. The evidence shows that a card of this repo was running, not that it
+   is this change's card.
+4. **A reviewed plan before a large commit.** A code commit that may add
    more than 200 code lines (staged and unstaged against `HEAD`, a rename
    read at its new path, plus untracked code files; deleted lines, lock
    files `package-lock.json`, `pnpm-lock.yaml` and `*.lock`, and binaries
@@ -85,8 +100,10 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    commits are print records. Three limits: another session's dirty files
    count (the answer is a worktree); one commit is counted, so a large
    change in small commits passes; and the evidence shows a reviewed plan
-   was used in the session, not that it is this change's plan.
-4. **`pr: true` repos stay off `main`.** In a repo that `repos/repos.yaml`
+   was used in the session, not that it is this change's plan. With the card
+   rule on, the plan must be the one the session's running card links as
+   `[Plaan](...)`.
+5. **`pr: true` repos stay off `main`.** In a repo that `repos/repos.yaml`
    marks `pr: true` (estate ADR-023) it refuses a commit on `main`, the
    remote's default branch or a detached HEAD. It runs before the command,
    so `git switch -c x && git commit` in one call is checked against the old
@@ -95,7 +112,7 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    emergency; the gate passes the reason to the harness, which shows it to
    the operator in its own way (Claude Code as a message, Antigravity as a
    `force_ask`). It may stand beside `KHE_REVIEW_SKIP` in either order.
-5. **No file over 10 MB.** In every repo, private ones included, it refuses
+6. **No file over 10 MB.** In every repo, private ones included, it refuses
    a commit that may add or change a file over 10 MB (10,485,760 bytes):
    staged ones by their size in the index, unstaged and untracked ones by
    their size on disk, images and PDFs too. History keeps such a file for
@@ -107,7 +124,7 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    is shown to the operator like the PR skip. It sees one commit at a time,
    so many files just under the line still add up, and not a file the same
    call makes before it commits.
-6. **Personal data.** In every repo, the root included, unless
+7. **Personal data.** In every repo, the root included, unless
    `repos/repos.yaml` marks it `private: true`, the gate scans the lines the
    commit adds (staged, unstaged, untracked) and the message against the
    gitleaks patterns in `pii-rules.toml` (MAC, isikukood, phone, Estonian
@@ -177,9 +194,10 @@ seen. That is why a session never commits or pushes on docker-vm.
   sandbox: `behind` asks for a pull after reading what changed. It prints
   only what needs a look: `missing`, `branch`, `dirty`, `ahead` and `failed`
   name a repo it did not update, `npm ci` one it updated whose lock file
-  changed. A `**Running:**` line names a plan changing those repos; one
-  ending in `quiet <h>h` has seen no commit in six hours, in its plan file
-  or its repos, and may be a run that ended.
+  changed. A `#<n>:` line is a running work card and the repos it changes; one
+  ending in `quiet <h>h` has seen no change on the card and no commit in its
+  repos for six hours, and may be a session that ended. `work cards not read`
+  means that GitHub did not answer, not that nothing runs.
 - From the laptop's personal instance, Claude Code's session start also
   syncs this workspace's memory with agent-vm (`scripts/memory-sync.py`); a
   `memory sync:` line names the notes that came from agent-vm, a note that

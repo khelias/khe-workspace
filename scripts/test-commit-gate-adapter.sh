@@ -212,6 +212,37 @@ check_raw "Antigravity KHE_PLAN_SKIP asks the operator" force_ask \
     "$(transcript_payload 'KHE_PLAN_SKIP="generated" git commit -m test' "$unplanned")" "KHE_PLAN_SKIP (generated)"
 rm -f -- "$ws/repos/priv-repo/big.sh"
 
+# 6c. The card rule, with a gh that prints one running card or cannot connect.
+mkdir -p "$ws/scripts" "$tmp/bin"
+cp "$root/scripts/cards.py" "$ws/scripts/cards.py"
+cat > "$tmp/bin/gh" <<EOF
+#!/bin/bash
+[[ -e "$tmp/offline" ]] && { echo "error connecting to api.github.com" >&2; exit 1; }
+cat "$tmp/cards.json"
+EOF
+chmod +x "$tmp/bin/gh"
+jq -n '{number: 7, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: "2026-12-27T10:00:00Z",
+    labels: {nodes: [{name: "töös"}]}, body: "x\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 priv-repo\n<!-- /seis -->"}
+    | {data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: [.]}}}}' > "$tmp/cards.json"
+old_path="$PATH"; PATH="$tmp/bin:$PATH"
+cp "$ws/repos/repos.yaml" "$tmp/repos.yaml"
+{ echo "cards: true"; cat "$tmp/repos.yaml"; } > "$ws/repos/repos.yaml"
+carded="$tmp/carded.jsonl"
+{
+    sed -n 2p "$reviewed"
+    printf '%s\n' '{"type":"PLANNER_RESPONSE","source":"MODEL","status":"DONE","step_index":2,"model":"gemini","tool_calls":[{"name":"run_command","args":{"CommandLine":"\"python3 scripts/cards.py start 7 laptop priv-repo\""}}]}'
+} > "$carded"
+check_raw "Antigravity start of a running card counts" allow "$(transcript_payload 'git commit -m test' "$carded")"
+check_raw "Antigravity commit without a card is refused" deny \
+    "$(transcript_payload 'git commit -m test' "$reviewed")" "no work card started"
+check_raw "Antigravity KHE_CARD_SKIP asks the operator" force_ask \
+    "$(transcript_payload 'KHE_CARD_SKIP="urgent" git commit -m test' "$reviewed")" "KHE_CARD_SKIP (urgent)"
+touch "$tmp/offline"
+check_raw "Antigravity without GitHub asks the operator" force_ask \
+    "$(transcript_payload 'git commit -m test' "$reviewed")" "GitHub was not reached"
+cp "$tmp/repos.yaml" "$ws/repos/repos.yaml"
+PATH="$old_path"
+
 # 7. Claude Code payloads straight to commit-gate.sh
 # gate_cmd <name> <exit> <command> [<gate script>] [<substring>] [<cwd>]
 gate_cmd() {

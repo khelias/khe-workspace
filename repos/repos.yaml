@@ -9,12 +9,15 @@
 # checks pass (estate ADR-023): the gate refuses commits on the default branch
 # and pushes that move it.
 # release_tag: a glob; the gate refuses a push of a tag matching it (a release).
-# plan_gate: false exempts a repo from the gate's plan rule (docs/commit-gate.md):
+# plan_gate: false exempts a repo from the gate's plan and card rules (docs/commit-gate.md):
 # khe-workshop-data, whose large commits are print records, not designed changes.
 # description: (quoted), homepage:, topics: (comma-separated) and visibility:
 # are what GitHub shows for the repo; scripts/docs-check.py --meta compares
 # them. visibility: private does not imply private: true, which only the
 # personal-data scan reads.
+# cards: true makes the gate ask for a running work card before a code commit
+# (scripts/cards.py, docs/commit-gate.md); anything else turns that rule off.
+cards: false
 repos:
   - name: khe-meta
     url: https://github.com/khelias/khe-meta.git

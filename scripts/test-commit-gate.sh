@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Tests three rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
+# Tests four rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
 # that may add more than 200 code lines needs a reviewed plan named in the
-# session, and one that may add a file over 10 MB is refused, and
-# pii-paths.conf excepts a personal-data rule in one folder of one repo. Fixture repos in
-# a temporary workspace, synthetic transcripts.
+# session, one that may add a file over 10 MB is refused, pii-paths.conf
+# excepts a personal-data rule in one folder of one repo, and a code commit
+# needs a running work card this session started. Fixture repos in a temporary
+# workspace, synthetic transcripts, a made-up gh.
 #   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
 # The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
 # copied from beside it, so a copy under test needs them there too.
@@ -222,6 +223,88 @@ for line in 'demo ee-gps-pair content/demo/' 'demo ee-gps-pair / everything' 'de
 done
 rm "$paths"
 check "nor without the file" 2 "$r" "git commit -m x" "$reviewed" "ee-gps-pair"
+
+# The card rule. gh is a script that prints cards.json, or fails as gh-fails says.
+bin="$tmp/bin"; mkdir -p "$bin" "$ws/scripts"
+cp "$root/scripts/cards.py" "$ws/scripts/cards.py"
+cat > "$bin/gh" <<EOF
+#!/bin/bash
+if [[ -s "$tmp/gh-fails" ]]; then
+    read -r rc said < "$tmp/gh-fails"
+    echo "\$said" >&2; exit "\$rc"
+fi
+cat "$tmp/cards.json"
+EOF
+chmod +x "$bin/gh"
+PATH="$bin:$PATH"
+# card <number> <label> <plan or -> <repo>...: one issue as gh prints it.
+card() {
+    local n="$1" l="$2" p="$3"; shift 3
+    jq -n -c --argjson n "$n" --arg l "$l" --arg p "$p" '{number: $n, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []},
+        updatedAt: "2026-12-27T10:00:00Z", labels: {nodes: ([$l, ($ARGS.positional[] | "repo:" + .)] | map({name: .}))},
+        body: ("x\n\n" + if $p == "-" then "" else "[Plaan](https://github.com/khelias/khe-meta/blob/main/plans/" + $p + ".md)" end
+            + "\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 " + ($ARGS.positional | join(" ")) + "\n<!-- /seis -->\n")}' --args "$@"
+}
+cards() { printf '%s\n' "$@" | jq -s -c '{data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: .}}}}' > "$tmp/cards.json"; }
+bash_row() { jq -n -c --arg c "$1" '{type: "assistant", message: {content: [{type: "tool_use", id: "b", name: "Bash", input: {command: $c}}]}}'; }
+# started <name> <n>...: a reviewed session that started those cards.
+started() {
+    local name="$1" rows=("$review") n; shift
+    for n in "$@"; do rows+=("$(bash_row "python3 scripts/cards.py start $n laptop r1")"); done
+    transcript "$name" "${rows[@]}"
+}
+: > "$tmp/gh-fails"
+yaml="$ws/repos/repos.yaml"; cp "$yaml" "$tmp/yaml-off"
+{ echo "cards: true"; cat "$tmp/yaml-off"; } > "$tmp/yaml-on"; cp "$tmp/yaml-on" "$yaml"
+
+repo; rn="${r##*/}"; lines 5 > "$r/a.py"; git -C "$r" add a.py
+cards "$(card 7 töös - "$rn")" "$(card 8 töös - other)" "$(card 9 pausil - "$rn")" "$(card 77 töös - "$rn")"
+check "a running card this session started passes" 0 "$r" "git commit -m x" "$(started s7 7)"
+check "no card is blocked" 2 "$r" "git commit -m x" "$reviewed" "no work card started in this session"
+check "a card another session started is blocked" 2 "$r" "git commit -m x" "$(started s78 78)" "no work card started"
+check "a card that no longer runs is blocked" 2 "$r" "git commit -m x" "$(started s9 9)" "no work card started"
+check "a start with the number quoted passes" 0 "$r" "git commit -m x" \
+    "$(transcript quoted "$review" "$(bash_row "python3 scripts/cards.py start '#7' laptop r1")")"
+check "a card for another repo is blocked" 2 "$r" "git commit -m x" "$(started s8 8)" "is running for $rn"
+check "of two cards in turn the running one counts" 0 "$r" "git commit -m x" "$(started s97 9 7)"
+check "a start in the same call is blocked" 2 "$r" "python3 scripts/cards.py start 7 laptop $rn && git commit -m x" \
+    "$(transcript same "$review" "$(bash_row "python3 scripts/cards.py start 7 laptop $rn && git commit -m x")")" "no work card started"
+check "a start only written about is blocked" 2 "$r" "git commit -m x" "$(transcript told "$review" "$(text_row 'cards.py start 7')")" "no work card started"
+sub="$(transcript card-sub "$review")"; mkdir -p "${sub%.jsonl}/subagents"
+bash_row 'python3 "/w/scripts/cards.py" start #7 laptop r1' > "${sub%.jsonl}/subagents/agent-a1.jsonl"
+check "a start in a subagent, quoted, with # passes" 0 "$r" "git commit -m x" "$sub"
+check "an Antigravity start passes" 0 "$r" "git commit -m x" \
+    "$(transcript card-anti "$review" '{"tool_calls":[{"name":"run_command","args":{"CommandLine":"\"python3 scripts/cards.py start 7 laptop r1\""}}]}')"
+check "an Antigravity file that only names a start is blocked" 2 "$r" "git commit -m x" \
+    "$(transcript card-doc "$review" '{"tool_calls":[{"name":"write_to_file","args":{"CodeContent":"\"python3 scripts/cards.py start 7 laptop r1\""}}]}')" "no work card started"
+check "KHE_CARD_SKIP passes with its reason shown" 0 "$r" 'KHE_CARD_SKIP="an emergency" git commit -m x' "$reviewed" 'KHE_CARD_SKIP (an emergency): committing without a work card'
+check "an empty KHE_CARD_SKIP does not skip" 2 "$r" 'KHE_CARD_SKIP="" git commit -m x' "$reviewed" "no work card started"
+check "an unreadable transcript is blocked with the skip hint" 2 "$r" 'KHE_REVIEW_SKIP="x" git commit -m x' "$tmp/none.jsonl" 'KHE_CARD_SKIP="<reason>"'
+echo "1 error connecting to api.github.com" > "$tmp/gh-fails"
+check "without GitHub it passes and says so" 0 "$r" "git commit -m x" "$reviewed" "GitHub was not reached"
+echo "4 To get started with GitHub CLI, please run:  gh auth login" > "$tmp/gh-fails"
+check "without a login it is blocked with the way out" 2 "$r" "git commit -m x" "$(started s7 7)" "gh auth login"
+echo "1 gh: API rate limit exceeded (HTTP 403)" > "$tmp/gh-fails"
+check "another GitHub error is blocked" 2 "$r" "git commit -m x" "$(started s7 7)" "rate limit"
+: > "$tmp/gh-fails"
+printf 'x\n' > "$r/n.md"; git -C "$r" reset -q; rm "$r/a.py"; git -C "$r" add n.md
+check "a docs commit needs no card" 0 "$r" "git commit -m x" "$reviewed"
+lines 300 > "$r/a.py"; git -C "$r" add a.py
+cards "$(card 7 töös good "$rn")" "$(card 8 töös other-plan "$rn")" "$(card 9 töös - "$rn")"
+plan_and() { local f; f="$(started "$1" "$2")"; read_row /w/repos/khe-meta/plans/good.md >> "$f"; printf '%s' "$f"; }
+check "a large commit under its plan's card passes" 0 "$r" "git commit -m x" "$(plan_and p7 7)"
+check "under another plan's card it is blocked" 2 "$r" "git commit -m x" "$(plan_and p8 8)" "commit under the card that names it"
+check "under a card with no plan too" 2 "$r" "git commit -m x" "$(plan_and p9 9)" "commit under the card that names it"
+check "a card skip leaves the plan rule as it was" 0 "$r" 'KHE_CARD_SKIP="x" git commit -m x' "$with_plan"
+printf 'echo x\n' > "$ws/tool.sh"; printf 'repos/\n.claude/\nscripts/\n' > "$ws/.gitignore"
+cards "$(card 7 töös - khe-workspace)"
+check "the root is khe-workspace on a card" 0 "$ws" "git commit -m x" "$(started s7 7)"
+rm "$ws/tool.sh" "$ws/.gitignore"
+r="$ws/repos/records"; lines 5 > "$r/b.py"
+check "a plan_gate: false repo needs no card" 0 "$r" "git commit -m x" "$reviewed"
+cp "$tmp/yaml-off" "$yaml"
+repo; lines 5 > "$r/a.py"; echo "4 gh auth login" > "$tmp/gh-fails"
+check "without cards: true the rule is off" 0 "$r" "git commit -m x" "$reviewed"
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
 echo "all passed"

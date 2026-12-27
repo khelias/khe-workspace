@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Close out a finished task by recording what it taught - the plan file's Status and Outcome, the roadmap entry it moves, and a proposed AGENTS.md Judgement line when an operator correction repeats - and by removing the worktrees it made. Use after a task's last commit, at the end of a /goal run, or when the operator asks for a retro or wrap-up.
+description: Close out a finished task by recording what it taught - the plan file's Status and Outcome, the card and roadmap entry it moves, and a proposed AGENTS.md Judgement line when an operator correction repeats - and by removing the worktrees it made. Use after a task's last commit, at the end of a /goal run, or when the operator asks for a retro or wrap-up.
 ---
 
 <!-- Modelled on /revise-claude-md in github.com/anthropics/claude-plugins-official (claude-md-management). -->
@@ -24,13 +24,8 @@ Skip when the task had no plan.
 
 - Under the title, set `**Status:** done (<repo> \`<sha>\`)`, the form the
   existing plans use, with more than one repo or sha separated by `;`.
-  Steps left over: `partly done`, plus what is left.
-- Remove the plan's `**Running:**` line (`plan-file` skill, Execute), also
-  when the run is only partly done: no session is working on it any more.
-- Set `**From you:**`: keep or write the `after:` items the task leaves
-  for the operator (a look after a deploy, a handed-over push), and set it
-  to `none` only when nothing is left. Those items stay in the plan, not
-  under Waiting.
+  Steps left over: `partly done`. The line is history: what is left stands
+  on the card.
 - At the end, add `## Outcome`. Its first line is exactly one Caught line,
   which `scripts/agent-metrics.sh` reads in the weekly `agent-metrics`
   skill:
@@ -58,19 +53,19 @@ Skip when the task had no plan.
   dropped, what was verified only partly. A plan that ran as written says
   so in one line.
 
-## 3. Roadmap
+## 3. Card and roadmap
 
+- The card (`python3 scripts/cards.py`, outside the sandbox): `done` when
+  nothing is left. What is left for the operator (a look after a deploy, a
+  handed-over push): `review` or `yours`, saying what and how long. Left for
+  an agent: `stop`, so no dead session holds it. A follow-up the task found
+  is a card of its own (`new`), as is what a task with no card leaves.
 - Find the entry the task belongs to: the repo's own `ROADMAP.md`, or
   `repos/khe-meta/ROADMAP.md` for cross-repo and workspace work.
 - Mark it done in that file's own style (a dated "Done YYYY-MM-DD" bullet,
   a tick, a removed item). Link the plan only from khe-meta: a public
   repo's roadmap does not link the private khe-meta plans.
-- In khe-meta, a finished item also leaves the Backlog at the top of
-  `ROADMAP.md`, and a follow-up gets a line there in its place in the order.
-- Follow-ups the task found go in as new items there.
-- What a task with no plan leaves for the operator goes under **Waiting**
-  in that Backlog (root `AGENTS.md`, "Who runs what"); a plan's leftovers
-  go in its From you line. A Waiting line the task finished is removed.
+- khe-meta's `ROADMAP.md` holds directions only; it changes when one does.
 - No entry and no follow-up: leave the roadmap alone.
 
 ## 4. Repeated corrections

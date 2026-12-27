@@ -1,12 +1,12 @@
 ---
 name: next
-description: Answer "what should I do next" from what the estate already records - unfinished work first, then ready roadmap items, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, the short morning list of what waits on the operator. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
+description: Answer "what should I do next" from what the estate already records - unfinished work first, then the cards that wait, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, the short morning list of what waits on the operator. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
 ---
 
 # Next
 
-`retro` writes the estate's state; this reads it. Write nothing: no roadmap,
-plan or tracker edits. Step 6 is the one action: it starts sessions, and
+The estate's open work stands on cards (estate ADR-057); this reads them.
+Write nothing: no card, roadmap or plan edits. Step 6 is the one action: it starts sessions, and
 only on the operator's words. The answer is short, and in Estonian like the rest
 of the conversation. Do not quote LAN addresses, MACs or device ids from
 plan or house files; say what the item is instead.
@@ -30,10 +30,12 @@ for r in $(awk '/^[[:space:]]*- name:/{print $3}' repos/repos.yaml); do
   git -C repos/$r fetch --quiet
   gh pr list --repo khelias/$r --state open --json number,title,author,createdAt,statusCheckRollup --jq ".[]|\"$r#\(.number) \(.author.login) \(.createdAt[:10]) ci=\([.statusCheckRollup[]?|(.conclusion // .state)]|unique|join(\",\")) \(.title)\""
   gh run list --repo khelias/$r --branch main --status completed --limit 20 --json workflowName,conclusion --jq "group_by(.workflowName)|map(.[0])|.[]|select(.conclusion!=\"success\")|\"$r CI: \(.workflowName) \(.conclusion)\""
+  git -C repos/$r branch -r --no-merged origin/main --format="$r unmerged: %(refname:short) %(committerdate:short)" | grep -vE '/(site|gh-pages|renovate|deploy)'
   gh workflow list --all --repo khelias/$r --json name,state --jq ".[]|select(.state!=\"active\")|\"$r workflow: \(.name) \(.state)\""
 done
 scripts/workspace.sh status
-scripts/workspace.sh running
+python3 scripts/cards.py list
+python3 scripts/cards.py check
 git fetch --quiet && git log --oneline @{u}..
 python3 scripts/docs-check.py --meta
 ```
@@ -49,48 +51,38 @@ python3 scripts/docs-check.py --meta
 - A Renovate PR is held for review once its CI is green and it is more than
   a day old. It is the agent's work: read its release notes against what the
   repo uses, then merge; only a major asks the operator. A failed CI on a PR or on `main` is an item of its own.
+- An unmerged branch with no PR and no running card is started work nobody
+  holds: one item, with its card or as missing one.
 - A workflow that is not active is reported, each one by name: something
-  switched it off, and the reason should be in its plan's Status, or under
-  **Waiting** in the Backlog when there is no plan.
+  switched it off, and the reason should be on a card.
 - A push, a PR merge and VM diagnosis are the agent's where its session
   allows (estate ADR-023): list them as work, not as the operator's. Offer
   the operator only what `AGENTS.md` "Who runs what" keeps with them (a
   push that waits for their look, a workflow diff that widens access, secrets,
   destructive commands), or every push where the session refuses it.
 
-Plans in `repos/khe-meta/plans/`: open `- [ ]` steps, or a Status line (in
-any of its forms) that is not done. A plan with no Status, no Outcome and
-no ticked step whose last commit (`git log -1 --format=%cs`) is under 14
-days old may be written but not started. Plans from before `retro`
-(2026-10-17) often lack Status and Outcome; that alone does not make them
-unfinished. Then sort the open steps:
+The cards, by the groups `cards.py list` prints:
 
-- A push step is done when that repo is not ahead of upstream. In a
-  `pr: true` repo the work sits on a branch instead: it is done when
-  `git branch -r --contains <branch tip>` lists `origin/main`.
-- A step that runs only on a condition ("if HA does not come up") is not
-  open.
-- A step whose work is in the repo's `git log` since the plan's date is
-  done; that is drift, for step 4.
-- A step only the host or a UI can show (Proxmox, NPM, UniFi, runner
-  backups) goes in one line of things to check by hand, not counted.
-- A plan named like credentials (`*password*`, `*secret*`): do not open
-  it. Give its name and open-step count, and let the operator size it.
-- Read each open plan's `**Autonomy:**` and `**From you:**` lines
-  (`plan-file` skill). A plan with From you `before: ...` is the
-  operator's item: name what it asks. A done plan with From you `after:
-  ...` (a look after a deploy, a handed-over push) is one line for the
-  operator, ranked below unfinished work.
-- `scripts/workspace.sh running` (in the block above, since sandboxed git
-  may miss refs): a line ending in ` quiet <h>h` has seen no commit in six
-  hours, an item for the operator to confirm or clear. It may have ended,
-  or be a run on the other machine whose commits are not pushed yet. At the limit in
-  `AGENTS.md` "Who runs what", say so: a further run waits.
+- **Töös** runs now, on some machine. What `check` says of it (no commit in
+  six hours, no session named) is an item for the operator to confirm or
+  clear with `stop`: it may have ended, or be a run on the other machine
+  whose commits are not pushed yet. Three running cards with a plan are the
+  limit: say so, a further one waits.
+- **Vaata üle** and **Sinu kord** are the operator's: name what the first line
+  asks and how long it takes. A look comes below unfinished work.
+- **Agent saab ise** needs nobody. **Järjekorras** has no turn yet; its card
+  says why. **Ootab teist tööd** and **Pausil** stay out, except the one
+  blocker whose clearing frees the most.
+- Read a candidate's card (`gh issue view <n> --repo khelias/khe-meta`) and its
+  plan before recommending it. A comment there is the operator's word, newer
+  than the text above it. A card named like credentials (`*password*`,
+  `*secret*`): do not open its plan, and let the operator size it.
+- A line of `check` about a plan or a card is drift, for step 4.
 - `scripts/session-ends.py`: how the sessions of the last 48 hours ended,
   archived ones included. A quiet session is archived after a day, and its
   closing message may be the only place that names a step for the operator.
   Take what a session asked of the operator or left undone, then drop what
-  a later session, the plan or git shows as done. "(tools ran after these
+  a later session, a card or git shows as done. "(tools ran after these
   words)" on a recent one means it still works; "(cut: ...)" is an API
   error, an item to resume or close, but a stop on the usage limit only
   when it still stands two hours after the reset, since the desktop's
@@ -106,30 +98,26 @@ repos/khe-architecture log -1 --format=%cs --grep='^agent-loop numbers$'
 origin/main`, is more than seven days old, one item of about ten minutes:
 the `agent-metrics` skill.
 
-## 3. Ready roadmap items
+## 3. New work
 
-Sources, in this order: the Backlog at the top of
-`repos/khe-meta/ROADMAP.md` (already ordered, with sizes and blockers; check
-each against git, it can drift), Horizon 1 of the same file, the
-near-term sections of each repo's `ROADMAP.md`, and the first measurable
-steps in `repos/khe-meta/AMBITIONS.md` and the repos' Ambitions sections.
-Read them even when step 2 found plenty: the operator may want new work.
+The cards are the list, for new work too. Beyond them, only when the operator
+wants something new: `repos/khe-meta/ROADMAP.md` "Directions", the near-term
+sections of each repo's `ROADMAP.md`, and the first measurable steps in
+`repos/khe-meta/AMBITIONS.md`. What is picked there gets a card first.
 
-- **Ready.** List only ready plans (`plan-file` skill, the header) as
-  ready, and the rest with what they wait for. Drop an item whose "Waits
-  for" names something not yet done, checked at the blocker's source. Note the blocker that holds up the most
-  items: clearing it may be the best candidate.
+A card with a plan is **ready** when the plan is (`plan-file` skill, the
+header); say what the rest wait for.
 
 ## 4. Drift
 
-Only for what steps 2 and 3 looked at, not a full audit: a plan step or
-roadmap item still open whose work is committed, or marked done with no
+Only for what steps 2 and 3 looked at, not a full audit: what `cards.py
+check` printed; a card whose work is committed, or a closed one with no
 commit to show; a `Last reviewed:` line older than 30 days (a file without
 one is fine). Name it; fixing it is `retro`'s job or the operator's.
 
-An operator step that stands only in a closing message is drift too: name it
-as missing from its plan's `**From you:**` line or from Waiting, since it
-leaves the list above after 48 hours.
+A step for the operator that stands only in a closing message is drift too:
+name it as missing from the cards, since it leaves the list above after 48
+hours.
 
 ## 5. Rank and answer
 
@@ -164,16 +152,16 @@ needs the desktop app, and a session cannot start one on a stronger model
 than its own. Steps 1 to 5 still run first, without the budget question
 and the closing question.
 
-- Slots: three minus the lines `scripts/workspace.sh running` prints
-  (root `AGENTS.md` "Who runs what").
+- Slots: three minus the lines marked `plan` that `scripts/workspace.sh
+  running` prints (root `AGENTS.md` "Who runs what").
 - Picks: startable plans (`plan-file` skill) in step 5's rank, each with
-  no repo that a Running line or an earlier pick names, until the slots
+  no repo that a running card or an earlier pick names, until the slots
   are filled.
 - Each with `mcp__ccd_session__start_session`: `initiation` `user_asked`,
   `context` `fresh`, `use_worktree` false, this session's permission mode,
   the model from the plan's `## Run` (an older plan's "sonnet with
   `/advisor opus`" starts on sonnet). The brief is the
-  Run line, the plan's TL;DR and: "On a khe-meta `index.lock` or a rejected
+  Run line, the plan's TL;DR, "the card is #<n>: `cards.py start` it first" and: "On a khe-meta `index.lock` or a rejected
   push, wait a minute, rebase onto `origin/main` and retry."
 - Then `mcp__ccd_host__request_keep_awake`, and the report: what started,
   in which session; what was startable but left out, and why (an overlap,
@@ -187,13 +175,15 @@ and the closing question.
 The desktop's scheduled task `hommikune-ulevaade` runs this each morning
 with nobody there to answer, so ask nothing and message no session. Do step
 2 only, without the docs check and the agent-loop numbers, and answer with
-at most five lines, the one that holds up the most other work first:
+at most five lines, a dated one first, then the one that holds up the most
+other work (**Ootab teist tööd** names the blockers):
 
 - each line: what the operator has to do in their own words, about how
-  long it takes, what stands behind it, and the session's link; "kirja
-  panemata" at its end when only a closing message names it;
+  long it takes, what stands behind it, and the card's link; "kaardita"
+  at its end, with the session's link, when only a closing message names it;
 - then one line for work that stopped and needs nobody, named so that the
-  operator can say "jätka", and one line with the count of the rest.
+  operator can say "jätka", one line with what `cards.py check` printed, when
+  it did, and one line with the count of the rest.
 
 All prints that wait for "prindi" are one line. What could not be checked is
 said as unchecked. With nothing waiting, one sentence says so.

@@ -27,9 +27,9 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   "block"`: if it breaks, every root session's Bash is blocked, so revert it by
   edit. An operator-typed `/code-review` is not the review.
 - **The Bash sandbox blocks raw TCP and network tools**: WebSocket scripts, `git
-  push`, `gh`, `ssh` and checks of unpushed work (sandboxed git may miss
-  branches, worktrees, `origin/main`) need `dangerouslyDisableSandbox: true`;
-  `curl` and REST do not; `docker-vm` needs Tailscale.
+  push`, `gh`, `cards.py`, `ssh` and checks of unpushed work (sandboxed git may
+  miss branches, worktrees, `origin/main`) need `dangerouslyDisableSandbox:
+  true`; `curl` and REST do not; `docker-vm` needs Tailscale.
 - **Skills and agents load only from this root's `.claude/`** (`.agents/skills`
   links there for Codex), not a repo's, nor in a session started in
   `repos/<name>`; a new skill goes here, unscoped (`paths:` hides it from Bash
