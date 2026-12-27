@@ -477,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print what would change and write nothing")
     args = parser.parse_args(argv)
 
-    # The work instance shares this checkout and must never open this connection.
+    # Another instance shares this checkout and must never open this connection.
     config = os.environ.get("CLAUDE_CONFIG_DIR", "").rstrip("/")
     if sys.platform != "darwin" or not config.endswith(".claude-isiklik"):
         return 0
