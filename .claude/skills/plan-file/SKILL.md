@@ -99,11 +99,11 @@ it working and Close out stay there, since they apply to every change.
   A run marks what it is changing, because neither machine can see the
   other's running work: before its first edit `python3 scripts/cards.py start
   <n> <laptop|agent-vm|windows> <repo>...`, leaving khe-meta out. It refuses a
-  blocked card, a fourth one with a plan and a repo where another plan runs:
-  then ask the operator. `tick <n> <step>` follows each finished step.
+  blocked card, and one with a plan in a repo where another plan runs: then
+  ask the operator. `tick <n> <step>` follows each finished step.
   A run that stops for the operator says so on the card before it ends the
   turn: `yours <n> "<what, how long>"`, or `review` when a build waits for
-  the operator's look. Either frees the slot; the run that resumes calls
+  the operator's look. Either frees its repos; the run that resumes calls
   `start` again.
 - **Check against the plan** at the end of a `/goal` run, before the
   review: the `plan-checker` agent, called without a `model` parameter,

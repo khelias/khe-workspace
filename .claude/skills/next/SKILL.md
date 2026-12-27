@@ -67,8 +67,7 @@ The cards, by the groups `cards.py list` prints:
 - **Töös** runs now, on some machine. What `check` says of it (no commit in
   six hours, no session named) is an item for the operator to confirm or
   clear with `stop`: it may have ended, or be a run on the other machine
-  whose commits are not pushed yet. Three running cards with a plan are the
-  limit: say so, a further one waits.
+  whose commits are not pushed yet.
 - **Vaata üle** and **Sinu kord** are the operator's: name what the first line
   asks and how long it takes. A look comes below unfinished work.
 - **Agent saab ise** needs nobody. **Järjekorras** has no turn yet; its card
@@ -153,11 +152,9 @@ needs the desktop app, and a session cannot start one on a stronger model
 than its own. Steps 1 to 5 still run first, without the budget question
 and the closing question.
 
-- Slots: three minus the lines marked `plan` that `scripts/workspace.sh
-  running` prints (root `AGENTS.md` "Who runs what").
 - Picks: startable plans (`plan-file` skill) in step 5's rank, each with
-  no repo that a running card or an earlier pick names, until the slots
-  are filled.
+  no repo that a running card (`scripts/workspace.sh running`) or an earlier
+  pick names. There is no fixed number.
 - Each with `mcp__ccd_session__start_session`: `initiation` `user_asked`,
   `context` `fresh`, `use_worktree` false, this session's permission mode,
   the model from the plan's `## Run` (an older plan's "sonnet with
@@ -166,7 +163,7 @@ and the closing question.
   push, wait a minute, rebase onto `origin/main` and retry."
 - Then `mcp__ccd_host__request_keep_awake`, and the report: what started,
   in which session; what was startable but left out, and why (an overlap,
-  no slot, no `## Run`); that each goal arrived as a brief, without the
+  no `## Run`); that each goal arrived as a brief, without the
   goal evaluator or its turn cap; that the laptop must stay open and on
   power; and that the hourly task `resume-on-limit-reset` resumes a session
   the usage limit stopped, while the app is open.

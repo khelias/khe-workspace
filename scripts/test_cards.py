@@ -262,15 +262,11 @@ class Overlap(Case):
         self.hub.add(2)
         self.assertIn("#1 runs in khe-study too", self.fine("start", 2, "laptop", "khe-study"))
 
-    def test_the_fourth_plan(self):
+    def test_plans_in_other_repos_are_not_counted(self):
         for n in (1, 2, 3):
             self.hub.running(n, repos="khe-meta", plan=f"p{n}")
-        self.hub.running(4, repos="khe-meta")
-        self.hub.add(5, PLAN % "e")
-        self.refused("3 cards with a plan", "start", 5, "laptop", "khe-sites")
-        self.fine("start", 3, "agent-vm", "khe-meta")
-        self.hub.add(6)
-        self.fine("start", 6, "laptop", "khe-sites")
+        self.hub.add(4, PLAN % "d")
+        self.fine("start", 4, "laptop", "khe-meta", "khe-sites")
 
 
 class Reading(Case):

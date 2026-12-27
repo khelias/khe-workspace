@@ -38,7 +38,6 @@ REPO = "khelias/khe-meta"
 OPERATOR = "khelias"
 ROOT = Path(__file__).resolve().parent.parent
 MACHINES = ("laptop", "agent-vm", "windows")
-MAX_PLANS = 3
 QUIET_HOURS = 6
 REVIEW_DAYS = 7
 GH_SECONDS = 5
@@ -310,12 +309,6 @@ def cmd_new(a):
 def clash(c, repos):
     """(why the card may not run in these repos now, what to know if it may)."""
     others, notes = [o for o in running_cards() if o.number != c.number], []
-    plans = [o for o in others if o.plan]
-    if c.plan and len(plans) >= MAX_PLANS:
-        return (
-            f"{MAX_PLANS} cards with a plan run already (" + ", ".join(f"#{o.number}" for o in plans)
-            + "); ask the operator, or `stop` one whose session is gone"
-        ), notes
     for o in others:
         shared = sorted(set(o.work[2] if o.work else o.repos) & set(repos) - {"khe-meta"})
         if not shared:
