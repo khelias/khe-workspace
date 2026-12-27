@@ -10,9 +10,9 @@ is for changing the hooks or understanding a refusal, not for daily work.
 
 - The gate is `.claude/hooks/commit-gate.sh`, with `hook-bypass.awk` and
   `pii-rules.toml` beside it. Claude Code runs it as a `PreToolUse` hook on
-  every Bash call; Antigravity runs it through
-  `.agents/hooks/commit-gate-adapter.sh`. What each harness's hook does when
-  the gate itself fails is in `CLAUDE.md` "Harness facts" and `GEMINI.md`.
+  every Bash call; Antigravity runs it through `.agents/hooks/run-hook.mjs`
+  and `.agents/hooks/commit-gate-adapter.sh`. What each harness's hook does
+  when the gate itself fails is in `CLAUDE.md` "Harness facts" and `GEMINI.md`.
 - It runs under macOS `/bin/bash` 3.2 on the laptop, bash 5 on agent-vm and
   Git Bash on Windows.
   It needs `jq`; without it, or without a readable command in the hook
@@ -212,8 +212,10 @@ seen. That is why a session never commits or pushes on docker-vm.
   trimmed to 200 lines. It covers both instances; `next` reads how a
   session ended with `scripts/session-ends.py`, of its own instance only.
 - A `PreToolUse` hook on the question card,
-  `.claude/hooks/question-language.py`, refuses a card with a question or an
-  option description in English; it passes what it cannot read.
+  `.claude/hooks/question-language.py` (in Antigravity through
+  `.agents/hooks/question-language-adapter.py` on `ask_question`), refuses a
+  card with a question or an option description in English; it passes what it
+  cannot read.
 - A `Stop` prompt hook in `.claude/settings.json` sends a turn back when it
   ends on a choice in prose instead of the question card, or asks leave for a
   step of the agent's own: that one it does if `AGENTS.md` allows it, else it

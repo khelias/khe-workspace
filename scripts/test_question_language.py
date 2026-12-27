@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / ".claude/hooks/question-language.py"
+AGY_RUNNER = Path(__file__).resolve().parent.parent / ".agents/hooks/run-hook.mjs"
 
 
 def run(question, *descriptions):
@@ -43,6 +44,20 @@ class QuestionLanguage(unittest.TestCase):
         for raw in ("", "[]", '{"tool_input": {"questions": "text"}}', '{"tool_input": {"questions": [null]}}'):
             result = subprocess.run([sys.executable, str(HOOK)], input=raw, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, raw)
+
+    def test_antigravity_adapter_via_run_hook(self):
+        def ask(question, *options):
+            payload = {"toolCall": {"name": "ask_question", "args": {"questions": [{"question": question, "options": list(options)}]}}}
+            res = subprocess.run(["node", str(AGY_RUNNER), "question-language-adapter.py"],
+                                 input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            return json.loads(res.stdout)
+
+        denied = ask("Which option should we pick?", "First", "Second")
+        self.assertEqual(denied["decision"], "deny")
+        self.assertIn("Estonian", denied["reason"])
+        self.assertEqual(ask("Millise valime?", "(Recommended) Esimese", "Teise")["decision"], "allow")
+        self.assertEqual(ask("Kas sobib?", "We should do the other thing")["decision"], "deny")
 
 
 if __name__ == "__main__":
