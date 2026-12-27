@@ -23,7 +23,11 @@
 # (--no-verify or -n on commit, --no-verify on push, a core.hooksPath
 # override) is refused first, by hook-bypass.awk beside this
 # script, which lists the forms it reads; a git commit or push it finds that
-# this script cannot place is refused too.
+# this script cannot place is refused too. That awk also refuses what would
+# commit, push or write to GitHub by another route: an alias or GIT_CONFIG_* in
+# the call, send-pack, commit-tree and subtree push, a git config write that
+# moves a push, and `gh` writes that stay with the operator (gh api, secrets, a
+# repo's deletion or visibility, gh pr merge --admin).
 # In a repo marked
 # `pr: true` it first refuses a commit on the default branch or a detached
 # HEAD, since agent work reaches main there through a pull request (estate
@@ -31,7 +35,8 @@
 # prefix one commit. It also refuses `git add -A/./-u` and `git commit -a`
 # in any call, and the pushes estate ADR-023 keeps from the agent: any force
 # push, a push to the default branch of a `pr: true` repo, a release tag push
-# (`release_tag:` in repos.yaml) and `gh pr merge --admin`, plus a push that
+# (`release_tag:` in repos.yaml), by the rules of every listed repo the push
+# reaches, whatever URL, path or config names it, plus a push that
 # could run a command of its choosing, since agent-vm allows pushes without a
 # prompt. Other Bash calls pass through untouched, so a passing commit costs
 # no tokens. The hook is registered with onFailure "block", so an error in
@@ -59,12 +64,14 @@ fail() { echo "commit-gate: $1; $action blocked." >&2; exit 2; }
 # comments dropped, and a quoted part holding a space or operator turned into Q,
 # so a message or PR body that mentions a git command neither triggers nor
 # blocks anything. When the awk cannot run (missing or failing), $scan is the
-# raw command and a call that may commit, push or set git config is blocked.
+# raw command and a call that may commit, push, set git config or run gh is
+# blocked.
 bypass_awk="${BASH_SOURCE[0]%/*}/hook-bypass.awk"
-runs_commit=0 runs_push=0 scan=
+runs_commit=0 runs_push=0 reroutes= scan=
 if ! awk_out="$(awk -f "$bypass_awk" <<<"$cmd" 2>/dev/null)"; then
     scan="${cmd//$'\n'/;}"
-    [[ "$scan" =~ ${git_re}(commit|push|config)([[:space:]]|;|\$) ]] &&
+    unread_re="${git_re}(commit|push|config|send-pack|http-push|commit-tree)([[:space:]]|;|\$)|(^|[;&|(\`[:space:]/])gh[[:space:]]"
+    [[ "$scan" =~ $unread_re ]] &&
         fail "$bypass_awk is missing or failing, so a hook bypass cannot be checked"
 else
     while IFS= read -r line; do
@@ -73,12 +80,17 @@ else
                 echo "commit-gate: ${line#bypass }; blocked. Fix what the hook reports instead." >&2
                 exit 2
                 ;;
+            "refuse "*)
+                echo "commit-gate: ${line#refuse }; blocked." >&2
+                exit 2
+                ;;
             "nested "*)
                 action="${line#nested }"
                 fail "a git $action inside \$(...), backticks or <(...) runs in a subshell the gate cannot tie to a repo. Run it as a command of its own"
                 ;;
             commit) runs_commit=$((runs_commit + 1)) ;;
             push) runs_push=$((runs_push + 1)) ;;
+            reroute) reroutes=1 ;;
             "scan "*) scan="${line#scan }" ;;
         esac
     done <<<"$awk_out"
@@ -106,20 +118,90 @@ if [[ "$scan" =~ $sweep_add || "$scan" =~ $sweep_commit ]]; then
     exit 2
 fi
 
-# git@host:owner/repo, ssh://git@host/owner/repo.git and https://host/owner/repo
-# all become host/owner/repo.
+# git@host:owner/repo, ssh://git@host:22/owner/repo.git and https://host/owner/repo
+# all become host/owner/repo, and GitHub's other host names become github.com.
+# Takes the URL in lower case.
 norm_url() {
-    local u="${1%/}"
-    u="${u%.git}"; u="${u#*://}"; u="${u#*@}"; u="${u/://}"
-    printf '%s' "$u" | tr '[:upper:]' '[:lower:]'
+    local u="$1"
+    while [[ "$u" == */ ]]; do u="${u%/}"; done
+    u="${u%.git}"
+    [[ "$u" =~ ^([^/]*://[^/:]*(:[^/@]*@[^/:]*)?):[0-9]+(/.*)$ ]] && u="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
+    u="${u#*://}"; u="${u#*@}"; u="${u/://}"
+    while [[ "$u" == *//* ]]; do u="${u/\/\///}"; done
+    case "$u" in ssh.github.com/* | www.github.com/*) u="${u#*.}" ;; esac
+    printf '%s' "$u"
 }
 
 unquote() { local v="$1"; v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"; printf '%s' "$v"; }
 
-# Sets common, top, name, label, branch and default for the repo at $1.
+# Sets root_common, the root's git common dir, and ws, the directories whose
+# repos/ holds the workspace's clones.
+root_common= ws=()
+workspace() {
+    [[ ${#ws[@]} -eq 0 ]] || return 0
+    root_common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+    # A desktop worktree of the root has no clones in its repos/, so a repo
+    # worktree made from it keeps its common dir in the main checkout's repos/.
+    ws=("$(cd "$root" 2>/dev/null && pwd -P || printf '%s' "$root")")
+    [[ "$root_common" != */.git || "${root_common%/.git}" == "${ws[0]}" ]] || ws+=("${root_common%/.git}")
+}
+
+# Name the repo whose common dir is $1, only if repos.yaml lists it.
+by_common() {
+    local w n
+    [[ -n "$root_common" && "$1" == "$root_common" ]] && { printf 'khe'; return; }
+    for w in "${ws[@]}"; do
+        n="${1#"$w"/repos/}"; n="${n%/.git}"
+        [[ "$1" == "$w/repos/$n/.git" && "$n" != */* ]] || continue
+        awk -v want="$n" '/^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); if ($0 == want) f = 1 }
+            END { exit !f }' "$root/repos/repos.yaml" 2>/dev/null && printf '%s' "$n"
+        return
+    done
+}
+by_url() {
+    local want n yurl
+    want="$(norm_url "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')")"
+    while IFS=$'\t' read -r n yurl; do
+        [[ "$(norm_url "$yurl")" == "$want" ]] && { printf '%s' "$n"; return; }
+    done < <(awk '
+        /^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); cur = $0; next }
+        /^[[:space:]]*url:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print cur "\t" tolower($0) }
+    ' "$root/repos/repos.yaml" 2>/dev/null)
+}
+# Name the repo that the remote URL or path $1 reaches from the repo at $2.
+by_remote() {
+    local u="${1#file://}" p r
+    # git takes a relative path, typed or in a remote, from the repo's top.
+    p="$(resolve "$u" "$2")"
+    if [[ -d "$p" ]]; then
+        r="$(git -C "$p" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && by_common "$r"
+    else
+        by_url "$u"
+    fi
+}
+# The value of key $1 for the repo $name in repos.yaml.
+yaml_key() {
+    awk -v want="$name" -v key="$1" '
+        /^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); cur = $0; next }
+        $0 ~ "^[[:space:]]*" key ":" && cur == want { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }
+    ' "$root/repos/repos.yaml" 2>/dev/null
+}
+# Sets label from name, and default to the remote's default branch as the first
+# clone in $@ knows it, or nothing.
+describe() {
+    local d
+    label="repos/$name" default=
+    [[ "$name" == khe ]] && label="the workspace root"
+    for d in "$@"; do
+        default="$(git -C "$d" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)" && break
+    done
+    default="${default#origin/}"
+}
+
+# Sets common, top, branch, name, label and default for the repo at $1.
 # Returns 1 for a repo outside the workspace, which no rule here covers.
 repo_of() {
-    local dir="$1"
+    local dir="$1" u w
     # A worktree's common dir is still repos/<name>/.git, which names the repo;
     # the root repo's common dir is the same from any of its worktrees.
     # A directory the hook cannot resolve (a shell variable, a path that does not
@@ -127,48 +209,13 @@ repo_of() {
     common="$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
         top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" ||
         fail "cannot tell which repo '$dir' is. Run one repo per command, as 'git -C <absolute path> $action'"
-    root_common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
-    # A desktop worktree of the root has no clones in its repos/, so a repo
-    # worktree made from it keeps its common dir in the main checkout's repos/.
-    local ws=("$(cd "$root" 2>/dev/null && pwd -P || printf '%s' "$root")") w u r p
-    [[ "$root_common" == */.git ]] && ws+=("${root_common%/.git}")
-
-    # Name the repo whose common dir is $1, only if repos.yaml lists it.
-    by_common() {
-        local w n
-        [[ -n "$root_common" && "$1" == "$root_common" ]] && { printf 'khe'; return; }
-        for w in "${ws[@]}"; do
-            n="${1#"$w"/repos/}"; n="${n%/.git}"
-            [[ "$1" == "$w/repos/$n/.git" && "$n" != */* ]] || continue
-            awk -v want="$n" '/^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); if ($0 == want) f = 1 }
-                END { exit !f }' "$root/repos/repos.yaml" 2>/dev/null && printf '%s' "$n"
-            return
-        done
-    }
-    by_url() {
-        local want n yurl
-        want="$(norm_url "$1")"
-        while IFS=$'\t' read -r n yurl; do
-            [[ "$(norm_url "$yurl")" == "$want" ]] && { printf '%s' "$n"; return; }
-        done < <(awk '
-            /^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); cur = $0; next }
-            /^[[:space:]]*url:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print cur "\t" $0 }
-        ' "$root/repos/repos.yaml" 2>/dev/null)
-    }
-
+    branch="$(git -C "$top" symbolic-ref -q --short HEAD)"
+    workspace
     name="$(by_common "$common")"
     # A clone elsewhere is still that repo if a remote is its URL or its checkout.
     if [[ -z "$name" ]]; then
         while read -r u; do
-            u="${u#file://}"
-            # git stores a hand-added relative remote as typed, relative to the repo.
-            p="$u"; [[ "$p" = /* ]] || p="$top/$p"
-            if [[ -d "$p" ]]; then
-                r="$(git -C "$p" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" &&
-                    name="$(by_common "$r")"
-            else
-                name="$(by_url "$u")"
-            fi
+            name="$(by_remote "$u" "$top")"
             [[ -n "$name" ]] && break
         done < <(git -C "$top" remote -v 2>/dev/null | awk '{ print $2 }' | sort -u)
     fi
@@ -181,18 +228,7 @@ repo_of() {
         done
         return 1
     fi
-    label="repos/$name"
-    [[ "$name" == khe ]] && label="the workspace root"
-
-    yaml_key() {
-        awk -v want="$name" -v key="$1" '
-            /^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); cur = $0; next }
-            $0 ~ "^[[:space:]]*" key ":" && cur == want { sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }
-        ' "$root/repos/repos.yaml" 2>/dev/null
-    }
-    branch="$(git -C "$top" symbolic-ref -q --short HEAD)"
-    default="$(git -C "$top" symbolic-ref -q --short refs/remotes/origin/HEAD)"
-    default="${default#origin/}"
+    describe "$top"
 }
 
 # Prints the absolute directory $1 names from $2, or ? when only the shell
@@ -300,11 +336,8 @@ walk() {
 # here. Branch rules stop a force push to a public default branch anyway; this
 # also covers private repos and branches, and says why before GitHub does.
 refuse() { action="${2:-push}"; fail "$1. Estate ADR-023 keeps this with the operator: hand the command over"; }
-admin_re="(^|[;&|(\`[:space:]/])gh[[:space:]]+([^;&|]*[[:space:]])?pr[[:space:]]+([^;&|]*[[:space:]])?merge([[:space:]][^;&|]*)?[[:space:]][\"']?--admin([[:space:]=;\"']|\$)"
-[[ "$scan" =~ $admin_re ]] && refuse "'gh pr merge --admin' merges past the required checks" merge
-
 switch_re="${git_re}(switch|checkout)([[:space:]]|;|\$)"
-gitdir_env_re='(^|[;&|([:space:]])GIT_(DIR|WORK_TREE)='
+gitdir_env_re='(^|[;&|([:space:]])GIT_(DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)='
 # A push may only run git's own transport: these hand it a command to run,
 # locally or on the remote's host.
 push_env_re='(^|[;&|([:space:]])(GIT_(SSH[A-Z_]*|ASKPASS|PROXY_COMMAND|EXEC_PATH|CONFIG_[A-Z0-9_]*)|SSH_ASKPASS)='
@@ -314,7 +347,7 @@ push_env_re='(^|[;&|([:space:]])(GIT_(SSH[A-Z_]*|ASKPASS|PROXY_COMMAND|EXEC_PATH
 loose_push_re="(^|[;&|(\`[:space:]/])git([[:space:]]+-[^[:space:];&|]*([[:space:]]+[^-[:space:];&|][^[:space:];&|]*)?)+[[:space:]]+push([[:space:]]|;|\$)"
 # git takes any unique prefix of a long option, so these match by prefix.
 push_check() {
-    local t remote= skip= all= tags= del= ref dst pattern pr
+    local t remote= skip= all= tags= del= ref own names named mode remotes
     local refs=() toks=()
     local g="$3"
     while [[ "$g" =~ -C[[:space:]]+[^[:space:]]+ ]]; do g="${g/"${BASH_REMATCH[0]}"/}"; done
@@ -328,12 +361,13 @@ push_check() {
         [[ "$t" == *[\$\`]* ]] && refuse "'$t' comes from a variable, so the push cannot be checked; write it out"
         case "$t" in
             --forc* | --mi*) refuse "'$t' rewrites the remote" ;;
-            --al* | --br*) all=1 ;;
+            --al* | --br*) all="'--all'" ;;
             --ta* | --fol*) tags=1 ;;
             --de*) del=1 ;;
             --pr*) refuse "'$t' deletes remote branches that are gone locally" ;;
             --rece* | --e*) refuse "'$t' runs a command of its choosing on the remote's host" ;;
-            --push-option | --repo | -o) skip=1 ;;
+            --rep*) refuse "'$t' names the repo in a second place; write it as the first word after 'push'" ;;
+            --push-option | -o) skip=1 ;;
             --* | -o*) ;;
             -*f*) refuse "'$t' is a force push" ;;
             -*d*) del=1 ;;
@@ -348,9 +382,68 @@ push_check() {
                 ;;
         esac
     done
-    repo_of "$1" || return 0
+    [[ "$remote" == *[\*\?\[\{]* ]] && refuse "'$remote' is a pattern, so the repo it names cannot be read; write it out"
+    repo_of "$1" || name=
+    own="$name" names="$name" named="$remote"
+
+    # Where it goes, as git resolves it: a remote or push refspec in the config
+    # can send a push that names neither to another repo or to main.
+    cfg() { git -C "$top" config "$@" 2>/dev/null; }
+    [[ -n "$remote" ]] ||
+        remote="$(cfg "branch.$branch.pushRemote" || cfg remote.pushDefault || cfg "branch.$branch.remote" || git -C "$top" remote)"
+    [[ -n "$remote" && "$remote" != *$'\n'* ]] || remote=origin
+    remotes="$remote"
+    # After a switch in the same call it may be any branch's remote.
+    [[ -n "$named" || ! "$scan" =~ $switch_re ]] ||
+        remotes="$({ cfg --get-regexp '^branch\..*\.(pushremote|remote)$' | cut -d ' ' -f 2-; git -C "$top" remote; printf '%s\n' "$remote"; } | sort -u)"
+    while read -r t; do
+        t="$(by_remote "$t" "$top")"
+        [[ -z "$t" || " $names " == *" $t "* ]] || names="$names $t"
+    # An address is read as a remote of its own, so that git applies insteadOf
+    # and pushInsteadOf to it.
+    done < <(while read -r t; do
+        git -C "$top" remote get-url --push --all "$t" 2>/dev/null ||
+            git -C "$top" -c remote.khe-gate.url="$t" remote -v 2>/dev/null | sed -n 's/^khe-gate[[:space:]]\(.*\) (push)$/\1/p'
+    done <<<"$remotes")
+
+    [[ "$(cfg --type=bool push.followTags)" == true ]] && tags=1
+    while read -r t; do
+        [[ "$(cfg --type=bool "remote.$t.mirror")" == true ]] &&
+            refuse "remote.$t.mirror is set, so this push rewrites the remote"
+        # git maps a ref without a destination through these too.
+        while read -r ref; do
+            [[ "$ref" == +* ]] && refuse "remote.$t.push holds '$ref', a force push"
+            refs+=("$ref")
+        done < <(cfg --get-all "remote.$t.push")
+    done <<<"$remotes"
+    mode="$(cfg push.default)"
+    if [[ ${#refs[@]} -eq 0 ]]; then
+        refs=(HEAD)
+        [[ "$mode" == matching ]] && all="${all:-push.default=matching}"
+    fi
+    # A lone : pushes every branch the remote also has.
+    [[ " ${refs[*]} " == *" : "* ]] && all="${all:-the refspec ':'}"
+    if [[ "$mode" == upstream || "$mode" == tracking ]]; then
+        for ref in "${refs[@]}"; do
+            [[ "$ref" == *:* ]] && continue
+            t="${ref#refs/heads/}"
+            [[ "$t" == HEAD || "$t" == @ ]] && t="$branch"
+            t="$(cfg "branch.$t.merge")" && refs+=("$ref:$t")
+        done
+    fi
+
+    # The rules of the repo it runs in and of each listed repo it reaches.
+    for name in $names; do
+        [[ "$name" == "$own" ]] || describe "${ws[@]/%//repos/$name}"
+        push_rules
+    done
+}
+
+# The rules of the repo $name for the push that push_check has read.
+push_rules() {
+    local ref dst pr pattern
     # Private repos have no branch rules, so deleting main is stopped here.
-    for ref in ${refs[@]+"${refs[@]}"}; do
+    for ref in "${refs[@]}"; do
         [[ -n "$del" || "$ref" == :* ]] || continue
         dst="${ref#*:}"; dst="${dst#refs/}"; dst="${dst#heads/}"
         is_default "$dst" && refuse "this push would delete ${dst} in $label"
@@ -359,21 +452,20 @@ push_check() {
     # release_tag in repos.yaml: a tag push matching it publishes a release.
     pattern="$(yaml_key release_tag)"
     if [[ "$pr" == "true" || -n "$pattern" ]]; then
-        for ref in ${refs[@]+"${refs[@]}"}; do
+        for ref in "${refs[@]}"; do
             [[ "$ref" == *'*'* ]] && refuse "the wildcard refspec '$ref' in $label can move its default branch or push a release tag"
         done
     fi
     if [[ -n "$pattern" ]]; then
         [[ -n "$tags" ]] && refuse "a tag push in $label can publish a release"
-        for ref in ${refs[@]+"${refs[@]}"}; do
+        for ref in "${refs[@]}"; do
             ref="${ref#*:}"; ref="${ref#refs/}"; ref="${ref#tags/}"
             # shellcheck disable=SC2053 # the pattern is a glob on purpose
             [[ "$ref" == $pattern ]] && refuse "pushing '$ref' in $label publishes a release"
         done
     fi
     [[ "$pr" == "true" ]] || return 0
-    [[ -n "$all" ]] && refuse "'--all' in $label would push its default branch, which takes a pull request"
-    [[ ${#refs[@]} -eq 0 ]] && refs=(HEAD)
+    [[ -n "$all" ]] && refuse "$all in $label would push its default branch, which takes a pull request"
     for ref in "${refs[@]}"; do
         dst="${ref#*:}"
         if [[ "$dst" == HEAD || "$dst" == @ ]]; then
@@ -401,7 +493,10 @@ placed "$push_re" "$runs_push" push
 if [[ "$scan" =~ $push_re ]]; then
     action=push
     [[ "$scan" =~ $gitdir_env_re ]] &&
-        refuse "a push with GIT_DIR or GIT_WORK_TREE set cannot be tied to its repo"
+        refuse "a push with GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE set cannot be tied to its repo"
+    # The gate reads the config before the call changes it.
+    [[ -n "$reroutes" ]] &&
+        fail "a push in a call that changes a remote cannot be checked. Change the remote in a command of its own first, then push"
     [[ "$scan" =~ $push_env_re ]] &&
         refuse "a push with GIT_SSH*, an ASKPASS, GIT_PROXY_COMMAND, GIT_EXEC_PATH or GIT_CONFIG_* set can run a command of its choosing"
     walk "$push_re"
@@ -424,6 +519,8 @@ add_re="${git_re}add[[:space:]]([^;&|]*[[:space:]])?(-f|--force|-[A-Za-z]*f[A-Za
     fail "a same-call 'git add --force' cannot be scanned. Run the add as its own command first, then commit"
 
 walk "$commit_re"
+[[ "$scan" =~ $gitdir_env_re || "${gflags[*]}" =~ (--(git-dir|work-tree)|-c[[:space:]]+core\.worktree)([[:space:]=]|$) ]] &&
+    fail "a commit with --git-dir, --work-tree, core.worktree, GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE cannot be tied to its repo. Write it as 'git -C <dir> commit'"
 
 # A deliberate skip must prefix the commit itself, alone or beside the other
 # skips in any order; on $scan a message or heredoc that mentions the
@@ -433,8 +530,7 @@ walk "$commit_re"
 review_skip= pr_skip= plan_skip= size_skip= card_skip=
 skip_re="(^|[;&|(])[[:space:]]*((KHE_[A-Z]+_SKIP=[^[:space:];&|]*[[:space:]]+)+)([^[:space:];&|]*/)?${git_core}commit([[:space:]]|;|\$)"
 skip_set() {
-    [[ "$1" =~ (^|[[:space:]])$2=([^[:space:]]+) ]] &&
-        [[ "${BASH_REMATCH[2]}" != '""' && "${BASH_REMATCH[2]}" != "''" ]]
+    [[ "$1" =~ (^|[[:space:]])$2=[^[:space:]] ]]
 }
 rest="$scan"
 while [[ "$rest" =~ $skip_re ]]; do
@@ -583,9 +679,24 @@ gate() {
     }
 
     tmp="$(mktemp -d "$tmp_root/gate.XXXXXX")" || fail "no temporary directory for $label"
-    g() { git -C "$top" -c core.quotePath=false "$@"; }
+    # git's empty tree, as the source of attributes and as a first commit's base.
+    empty=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+    # An attribute or a low core.bigFileThreshold makes git call a text file
+    # binary and show none of its lines, so the gate reads neither (--attr-source
+    # needs git 2.41). No option
+    # turns off info/attributes, which is refused instead.
+    g() {
+        GIT_ATTR_NOSYSTEM=1 git -C "$top" --attr-source="$empty" -c core.attributesFile=/dev/null \
+            -c core.bigFileThreshold=2g -c core.quotePath=false "$@"
+    }
+    # The other way round, an attribute can show the text of a file that looks
+    # binary (working-tree-encoding), so one g() calls binary is read like this.
+    as_marked() { git -C "$top" -c core.bigFileThreshold=2g -c core.quotePath=false "$@"; }
+    is_binary() { grep -aq '^Binary files ' "$1"; }
+    [[ -s "$common/info/attributes" ]] &&
+        fail "$label has a .git/info/attributes file, which can hide a file from the gate's checks. Move its lines to .gitattributes"
     base=HEAD
-    g rev-parse -q --verify HEAD >/dev/null || base=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+    g rev-parse -q --verify HEAD >/dev/null || base="$empty"
 
     # The hook runs before any same-call `git add`, so staged, unstaged and
     # untracked files may all end up in this commit. A scanned repo's diffs are
@@ -604,7 +715,7 @@ gate() {
             g diff --cached --name-only -z --no-renames "$base" > "$tmp/renamed.names" &&
             g diff --cached --raw -z --no-renames --no-abbrev --diff-filter=d "$base" > "$tmp/staged.raw"
     }
-    list_changes || fail "git could not list the changes in $label"
+    list_changes || fail "git could not list the changes in $label (the gate needs git 2.41 or newer)"
 
     # Staged files are measured in the index, the rest on disk, so one that is
     # large in both is named twice. The index is asked by object id: on macOS git
@@ -694,11 +805,13 @@ gate() {
                 n="${rec%%$'\t'*}" p="${rec#*$'\t'*$'\t'}"
                 # A rename record has an empty path, then the old and new names.
                 [[ -z "$p" ]] && { IFS= read -r -d '' p; IFS= read -r -d '' p; }
-                sized "$n" "$p"
+                [[ "$n" == - ]] && n="$(as_marked --literal-pathspecs diff --numstat "$base" -- "$p" | cut -f1 | head -n 1)"
+                sized "${n:-0}" "$p"
             done < <(g diff --numstat -z -M "$base")
             while IFS= read -r -d '' f; do
                 [[ -f "$top/$f" && ! -L "$top/$f" ]] || continue
-                n="$( (cd "$top" && git diff --no-index --numstat -- /dev/null "$f") | cut -f1 | head -n 1)"
+                n="$(g diff --no-index --numstat -- /dev/null "$f" | cut -f1 | head -n 1)"
+                [[ "$n" == - ]] && n="$(as_marked diff --no-index --numstat -- /dev/null "$f" | cut -f1 | head -n 1)"
                 sized "${n:-0}" "$f"
             done < "$tmp/untracked.names"
         } | awk -F'\t' -v docs="$doc_ext" '
@@ -769,15 +882,29 @@ gate() {
 
         split_diff "$tmp/staged.diff" "$tmp/staged.names" s
         split_diff "$tmp/unstaged.diff" "$tmp/unstaged.names" w
+        plain=(-U0 --no-color --no-ext-diff --no-textconv)
+        if is_binary "$tmp/staged.diff"; then
+            as_marked diff --cached "${plain[@]}" -M "$base" > "$tmp/marked.diff" || fail "git could not list the changes in $label"
+            split_diff "$tmp/marked.diff" "$tmp/staged.names" ms
+        fi
+        if is_binary "$tmp/unstaged.diff"; then
+            as_marked diff "${plain[@]}" > "$tmp/marked.diff" || fail "git could not list the changes in $label"
+            split_diff "$tmp/marked.diff" "$tmp/unstaged.names" mw
+        fi
 
         i=0
         while IFS= read -r -d '' f; do
             [[ -f "$top/$f" && ! -L "$top/$f" ]] || continue
             i=$((i + 1))
-            (cd "$top" && git -c core.quotePath=false diff --no-index -U0 --no-color --no-ext-diff --no-textconv -- /dev/null "$f") > "$tmp/u$i.diff"
+            g diff --no-index -U0 --no-color --no-ext-diff --no-textconv -- /dev/null "$f" > "$tmp/u$i.diff"
             [[ $? -le 1 ]] || fail "git could not read the untracked file $f for the personal-data scan"
             printf '%s\0' "$f" > "$tmp/u$i.names"
             split_diff "$tmp/u$i.diff" "$tmp/u$i.names" "u$i-"
+            if is_binary "$tmp/u$i.diff"; then
+                as_marked diff --no-index "${plain[@]}" -- /dev/null "$f" > "$tmp/u$i.diff"
+                [[ $? -le 1 ]] || fail "git could not read the untracked file $f for the personal-data scan"
+                split_diff "$tmp/u$i.diff" "$tmp/u$i.names" "mu$i-"
+            fi
         done < "$tmp/untracked.names"
 
         printf '%s\n' "$cmd" > "$tmp/m1"

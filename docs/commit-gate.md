@@ -40,6 +40,10 @@ repos outside it, such as scratch repos, pass. It refuses rather than
 passes when it cannot decide: a commit whose repo it cannot resolve (a
 shell variable in `-C` or `cd`), a push or a call it cannot read.
 
+A commit that names its repo another way, with `--git-dir`, `--work-tree`,
+`core.worktree`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` or
+`GIT_INDEX_FILE`, is refused: write it with `-C`.
+
 It follows a `cd`, `pushd` or `popd` only as far as the shell would: one in
 a subshell, a pipeline or a `&` list ends there, and one that may not run
 (after `&&` or `||`, inside `if`, `case` or a loop, at the end of a
@@ -138,7 +142,13 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    the operator has approved. A missing
    gitleaks, a missing or broken rules file, or a file git cannot read
    blocks the commit, and so does a scan that gets no temporary directory
-   or whose repo git cannot list the changes of.
+   or whose repo git cannot list the changes of. Attributes do not hide a
+   file: for this scan and the line count of point 4 the gate reads the
+   changes without `.gitattributes`, `core.attributesFile` and
+   `core.bigFileThreshold` (git 2.41 or newer), and once more with them when
+   a file looks binary, since `working-tree-encoding` can store it as text. It
+   refuses a commit in a repo with a filled `.git/info/attributes`. Only a
+   file that is binary both ways goes unscanned.
 
 ## Staging
 
@@ -159,19 +169,40 @@ all the gate's rules, so a quoted, escaped or `$'...'` subcommand (`git
 "commit"`, `git c\ommit`) is still a commit or push, and one behind a git
 option the gate cannot read, or inside `$(...)`, backticks or `<(...)`, is
 refused. Without that file a call that commits, pushes or runs `git config`
-is blocked.
+or `gh` is blocked.
+
+## Commits and pushes by another name
+
+The gate refuses what would commit or push without looking like it, in any
+repo:
+
+- an alias set in the call (`-c alias.*`, `--config-env=alias.*`), and
+  `GIT_CONFIG_*` before any git call, which can set one; `GIT_CONFIG_NOSYSTEM`
+  and an empty or `/dev/null` `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` pass;
+- `git send-pack`, `git http-push`, `git subtree push` and `git commit-tree`;
+- a `git config` write of `alias.*`, `include.path`, `includeIf.*.path`,
+  `push.default`, `push.followTags`, `remote.pushDefault`, `remote.*.push`,
+  `remote.*.mirror`, `remote.*.receivepack`, `remote.*.vcs`,
+  `branch.*.pushRemote`, `core.sshCommand`, `core.gitProxy` or
+  `core.askPass`, which would change later pushes. Reading or unsetting them passes.
 
 ## Pushes
 
 Estate ADR-023 keeps these with the operator; the gate refuses:
 
-- any force push (`--force*`, `-f`, `--mirror`, a `+ref`);
+- any force push (`--force*`, `-f`, `--mirror`, a `+ref`), also one that
+  `remote.*.mirror` or `remote.*.push` in the repo's config makes;
 - deleting `main` (the default branch) or `--prune`, in any repo;
 - a push that moves `main` of a `pr: true` repo, a bare `git push` there
-  from `main` included, and `--all` there;
+  from `main` included, and `--all`, a lone `:` or `push.default=matching`
+  there;
 - in a repo with a `release_tag:` in `repos.yaml`, `--tags`, `--follow-tags` or a ref matching it;
 - a wildcard refspec in a `pr: true` repo or one with a `release_tag:`;
-- `gh pr merge --admin`;
+- `--repo`, which names the repo in a second place;
+- a remote that is a shell pattern (`../khe-*`);
+- a push in a call that also adds, changes or removes a remote or its config,
+  which the gate reads as it was before the call: run the change as a command
+  of its own first;
 - a push it cannot read: a value from a variable, `GIT_DIR` or
   `GIT_WORK_TREE`, any global option before `push` but `-C`, or `HEAD`
   after a branch switch in the same call;
@@ -179,11 +210,37 @@ Estate ADR-023 keeps these with the operator; the gate refuses:
   `--exec`, `GIT_SSH*`, `GIT_CONFIG_*`, an ASKPASS, `GIT_PROXY_COMMAND`,
   `GIT_EXEC_PATH`.
 
+These rules hold for the repo the push runs in and for every listed repo it
+reaches. The gate finds those as git does: from the remote, URL or path on the
+command line, else the branch's or the repo's default remote, through
+`pushurl`, `insteadOf` and `pushInsteadOf`, and with the refspecs and the
+upstream that the repo's config adds. After a branch switch in the same call a
+push that names no remote is checked against every remote the repo has.
+
+## GitHub writes
+
+A write through `gh api` would go around every rule above, so the gate passes
+only reads there. It refuses, for the operator to run:
+
+- `gh api` with a method other than GET or HEAD, or with a field or `--input`
+  and no `-X GET`; on `graphql`, a `mutation`, or a query that is a file or a
+  variable; options given in a variable;
+- `gh pr merge --admin` and `gh repo sync --force`;
+- `gh repo delete`, `rename` and `archive`, and `gh repo edit` with
+  `--visibility` or `--default-branch`;
+- `gh release delete` and `delete-asset`;
+- setting or deleting a secret or variable (`gh secret`, `gh variable`);
+- `gh alias set` and `import`, which could hide any of these.
+
+Pull requests, workflow runs, `gh release create` and a repo's description and
+topics stay with the agent.
+
 ## What it cannot see
 
 The gate reads the command line only: a git command inside a quoted string
-with spaces (`ssh "..."`, `bash -c '...'`), a script or an alias is not
-seen. That is why a session never commits or pushes on docker-vm.
+with spaces (`ssh "..."`, `bash -c '...'`), a script or an alias made
+earlier is not seen, and neither is a `gh` call inside one or a GitHub write
+by `curl`. That is why a session never commits or pushes on docker-vm.
 
 ## Session start and the other hooks
 

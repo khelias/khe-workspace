@@ -1,7 +1,11 @@
 # Reads a shell command on stdin and prints `bypass <reason>` when a git
 # call in it skips the hooks: --no-verify or -n on commit, --no-verify on push,
 # or core.hooksPath set (-c, --config-env, an included config file,
-# GIT_CONFIG_* in the environment, git config). It also prints `commit` or
+# GIT_CONFIG_* in the environment, git config). `refuse <reason>` is a git call
+# that could commit or push unseen: an alias or GIT_CONFIG_* set in the call,
+# plumbing such as send-pack, a git config write of an alias or of where a push
+# goes, or a GitHub write through gh. `reroute` is one that changes a remote.
+# It also prints `commit` or
 # `push` for each git call that runs one, and last `scan <line>`, the line
 # commit-gate.sh matches its rules against. commit-gate.sh runs it; it
 # tokenises like the shell (quotes, $'...' with its escapes decoded,
@@ -29,12 +33,31 @@
 # it. The segment ? makes it unknown from there on: after a function
 # definition, whose body may run later, at the start of a loop with a cd in
 # it, and for a cd with an empty word.
-function flush_tok() {
+# A redirection is not an argument, so it is dropped here, with its target when
+# that is the next word: `git 2>/dev/null push` is a push. rpos and rst are where
+# its < or > starts in tok and st, rnext marks a target still to come. The
+# operator is read from st, where a quoted one is Q; rtq says that what stands
+# before it is quoted, so an argument ("1">x) and not a file descriptor (1>x).
+function flush_tok(    head, op, gone) {
     if (has_tok) {
-        ntok++
-        toks[ntok] = tok
-        sts[ntok] = st
-        tqs[ntok] = tq
+        op = rpos ? substr(st, rst) : ""
+        gone = rnext
+        if (rpos) {
+            head = substr(tok, 1, rpos - 1)
+            sub(/&$/, "", head)
+            if (!rtq && head ~ /^[0-9]*$/) gone = 1
+            tok = head
+            st = substr(st, 1, rst - 1)
+            sub(/&$/, "", st)
+        }
+        if (!gone) {
+            ntok++
+            toks[ntok] = tok
+            sts[ntok] = st
+            tqs[ntok] = tq
+        }
+        rnext = op ~ /^[<>]+[&|]?$/
+        rpos = 0
         tok = ""
         st = ""
         has_tok = 0
@@ -47,7 +70,17 @@ function flush_tok() {
 # cut is set by a NUL in $'...', where the shell ends the word it passes on.
 # tq is set when any part of the word is quoted or escaped: such a word is never
 # a reserved word or an assignment to the shell.
-function addu(x) { has_tok = 1; if (!cut) { tok = tok x; st = st x } }
+function addu(x) {
+    has_tok = 1
+    if (cut) return
+    tok = tok x
+    st = st x
+    if (!rpos && x ~ /^[<>]/) {
+        rpos = length(tok) - length(x) + 1
+        rst = length(st) - length(x) + 1
+        rtq = tq
+    }
+}
 function adde(x) { has_tok = 1; tq = 1; if (!cut) { tok = tok x; st = st (x ~ META ? "Q" : x) } }
 function addq(x) { tq = 1; if (!cut) { tok = tok x; qs = qs x } }
 function endq() { st = st (qs ~ META ? "Q" : qs); qs = ""; q = "" }
@@ -99,11 +132,42 @@ function hooks_key(v) {
     v = tolower(v)
     return v ~ /^core\.hookspath=/ || v ~ /^include\.path=/ || v ~ /^includeif\./
 }
+function deny(m) { msg = m; verdict = "refuse" }
+# The key that the git config call with arguments from toks[i] writes, or "".
+# One that unsets, renames or removes a key that a push reads sets reroute.
+function config_write(i,    k, t, n, p) {
+    for (k = i; k <= ntok; k++) {
+        t = toks[k]
+        # git reads options only before the key.
+        if (t ~ /^-/ && n < (p[1] == "set") + 1) {
+            if (t ~ /^--(uns|rem|ren)/) { config_drops(k); return "" }
+            if (t ~ /^--(get|list|edit)/ || t ~ /^-[le]$/) return ""
+            if (t ~ /^-[ft]$/ || t ~ /^--(fil?e?|(bl|ty|de|co|va|ur)[a-z-]*)$/) k++
+            continue
+        }
+        p[++n] = t
+    }
+    if (p[1] == "set") return (n > 2) ? p[2] : ""
+    if (p[1] ~ /^(unset|rename-section|remove-section)$/) { config_drops(i); return "" }
+    if (p[1] ~ /^(get|list|edit)$/) return ""
+    return (n > 1) ? p[1] : ""
+}
+function config_drops(k) {
+    for (; k <= ntok; k++) if (tolower(toks[k]) ~ /^(remote|url|branch|push)(\.|$)/) reroute = 1
+}
+# A config key that hides a push, changes where it goes or what it runs, itself or through a
+# file it includes.
+function route_key(v) {
+    v = tolower(v)
+    return v ~ /^alias\./ || v ~ /^remote\..*\.(push|mirror)$/ || v ~ /^push\.(default|followtags)$/ ||
+        v ~ /^branch\..*\.pushremote$/ || v == "remote.pushdefault" ||
+        v ~ /^core\.(sshcommand|gitproxy|askpass)$/ || v ~ /^remote\..*\.(receivepack|vcs)$/ || v ~ /^include(if\..*)?\.path$/
+}
 # Writes the option at sts[i] and its value as one word, --opt=value.
 function join_next(i) {
     if (i < ntok) { sts[i] = sts[i] "=" sts[i + 1]; sts[i + 1] = DROP }
 }
-function check_seg(    i, t, subcmd, k, ch, v) {
+function check_seg(    i, t, subcmd, k, ch, v, env, arg, sets) {
     if (ntok == 0) return
     # The first git word, after whatever wrapper runs it, is the call; an
     # assignment or export before it may set GIT_CONFIG_*.
@@ -111,7 +175,15 @@ function check_seg(    i, t, subcmd, k, ch, v) {
         t = toks[i]
         # zsh runs =git as the git on PATH.
         if (t == "git" || t ~ /\/git$/ || t == "=git") { if (t == "=git") sts[i] = "git"; break }
-        if (git_config_env(t)) cfg_env = 1
+        if (git_config_env(t)) {
+            cfg_env = 1
+            # An empty config file holds no alias.
+            if (t !~ /^GIT_CONFIG_(NOSYSTEM=|(GLOBAL|SYSTEM)=(\/dev\/null)?$)/) env = 1
+        }
+        if (t !~ /^[A-Za-z_][A-Za-z0-9_]*=/) arg = 1
+        # Set for later calls too, unless it is only an argument, as in grep.
+        if (t ~ /^(export|declare|typeset|local|env)$/) sets = 1
+        if (env && (!arg || sets)) alias_env = 1
     }
     if (i > ntok) return
     i++
@@ -129,6 +201,10 @@ function check_seg(    i, t, subcmd, k, ch, v) {
             } else v = substr(t, 14)
             if (hooks_key(v)) {
                 msg = "setting core.hooksPath or an included config file can skip git hooks"
+                return
+            }
+            if (tolower(v) ~ /^alias\./) {
+                deny("a git alias set in the call can hide a commit or push. Write the git command out")
                 return
             }
             i++
@@ -151,7 +227,31 @@ function check_seg(    i, t, subcmd, k, ch, v) {
         msg = "GIT_CONFIG_* in the environment can set core.hooksPath and skip git hooks"
         return
     }
+    if (alias_env || env) {
+        deny("GIT_CONFIG_* in the environment can set an alias that hides a commit or push. Use git -c <key>=<value>")
+        return
+    }
+    if (subcmd == "send-pack" || subcmd == "http-push" || subcmd == "commit-tree") {
+        deny("git " subcmd " commits or pushes past the checks. Use git commit or git push")
+        return
+    }
+    if (subcmd == "remote") {
+        while (i <= ntok && toks[i] ~ /^-/) i++
+        if (i <= ntok && toks[i] ~ /^(add|set-url|rename|remove|rm)$/) reroute = 1
+        return
+    }
+    if (subcmd == "subtree") {
+        for (; i <= ntok; i++) if (toks[i] == "push") deny("git subtree push is a push the gate cannot read. Use git push")
+        return
+    }
     if (subcmd == "config") {
+        v = config_write(i)
+        if (tolower(v) ~ /^(remote|url)\./ || tolower(v) ~ /^branch\..*\.(remote|merge)$/) reroute = 1
+        if (route_key(v)) {
+            deny("git config " v " can hide a push, change where it goes or what it runs, so it stays with the operator")
+            return
+        }
+        if (tolower(v) == "core.hookspath") { msg = "setting core.hooksPath skips git hooks"; return }
         v = ""
         for (k = i; k <= ntok; k++) {
             if (tolower(toks[k]) == "core.hookspath") v = 1
@@ -224,6 +324,90 @@ function check_seg(    i, t, subcmd, k, ch, v) {
         }
     }
 }
+function deny_gh(m) { deny(m ". AGENTS.md \"Who runs what\" keeps this with the operator: hand the command over") }
+# GitHub writes. Merging, moving a ref, a ruleset, a commit status or a secret
+# through `gh api` would go around the gate, so only reads pass there; releases
+# and a repo's description are the agent's own. Any gh word may be the call,
+# since a path or a user named gh can stand before it.
+function check_gh(    i) {
+    for (i = 1; i <= ntok; i++) if (toks[i] ~ /(^|\/)gh$/) check_gh_call(i + 1)
+}
+function check_gh_call(i,    t, n, p, flags, k, maybe) {
+    for (; i <= ntok; i++) {
+        t = toks[i]
+        if (t == "-R" || t == "--repo") i++
+        # A variable before the subcommand holds options, as in gh $R pr merge.
+        else if (n < 2 && t ~ /^\$/) continue
+        else if (t ~ /^-/) {
+            # One holding a space is a value, such as a title.
+            if (t !~ /[[:space:]]/) flags = flags " " t
+            # Before the subcommand gh takes the word after an option as its
+            # value; both that word and the next are tried as the subcommand.
+            if (n == 1 && t !~ /=/ && i < ntok && toks[i + 1] !~ /^-/) maybe[++k] = toks[++i]
+        } else {
+            p[++n] = t
+            if (n == 1 && t == "api") { check_gh_api(i + 1); return }
+        }
+    }
+    check_gh_sub(p[1] " " p[2], flags)
+    for (; k > 0 && msg == ""; k--) check_gh_sub(p[1] " " maybe[k], flags)
+}
+function check_gh_sub(t, flags) {
+    if (t == "pr merge" && flags ~ / --admin/)
+        deny_gh("gh pr merge --admin merges past the required checks")
+    else if (t == "repo sync" && flags ~ / --force/)
+        deny_gh("gh repo sync --force is a force push")
+    else if (t == "repo edit" && flags ~ / --(visibility|default-branch)/)
+        deny_gh("gh repo edit with --visibility or --default-branch changes who sees the repo or what is live")
+    else if (t ~ /^(release (delete|delete-asset)|repo (delete|rename|archive)|(secret|variable) (set|delete|remove))$/)
+        deny_gh("gh " t " changes a release, a repo or its secrets for good")
+    else if (t ~ /^alias (set|import)$/)
+        deny_gh("gh " t " can hide a merge or a write from the gate")
+}
+# The words from toks[i] on, as gh reads them: a value may be the next word or
+# joined to its option, and short options may share one dash.
+function check_gh_api(i,    t, o, v, joined, path, get, sends, write, unread, opts, mutation) {
+    for (; i <= ntok; i++) {
+        t = toks[i]
+        if (t !~ /^-./) {
+            # A variable may hold any option, a query included.
+            if (t ~ /^\$/) unread = 1
+            if (path != "" && (t ~ /^\$/ || path ~ /^\$/)) opts = 1
+            if (path == "" || path ~ /^\$/) path = t
+            continue
+        }
+        v = ""
+        joined = 0
+        if (t ~ /^--/) {
+            o = t
+            if (match(t, /=/)) { o = substr(t, 1, RSTART - 1); v = substr(t, RSTART + 1); joined = 1 }
+            else if (t !~ /^--(method|field|raw-field|input|jq|template|header|preview|cache|hostname)$/) continue
+        } else {
+            sub(/^-i*/, "", t)
+            if (t == "") continue
+            o = "-" substr(t, 1, 1)
+            v = substr(t, 2)
+            joined = v != ""
+            sub(/^=/, "", v)
+        }
+        if (!joined) v = (++i <= ntok) ? toks[i] : ""
+        if (o == "-X" || o == "--method") {
+            if (toupper(v) ~ /^(GET|HEAD)$/) get = 1
+            else write = o " " v
+        } else if (o ~ /^(-f|-F|--field|--raw-field|--input)$/) {
+            sends = o
+            # The query itself: a file or a variable cannot be read here.
+            if (o == "--input" || v ~ /^(query=[[:space:]]*)?[$@]/) unread = 1
+            if (v ~ /(^|[=},[:space:]])mutation([({@,#[:space:]]|$)/) mutation = 1
+        }
+    }
+    if (path == "graphql") {
+        if (mutation) deny_gh("a GraphQL mutation in gh api writes to GitHub")
+        else if (unread) deny("gh api graphql takes its query from a file or a variable, so a read cannot be told from a write. Write the query out in the call")
+    } else if (opts) deny("gh api takes options from a variable, so a read cannot be told from a write. Write them out in the call")
+    else if (write != "") deny_gh("gh api with " write " writes to GitHub")
+    else if (sends != "" && !get) deny_gh("gh api with " sends " and no -X GET writes to GitHub")
+}
 function emit(a, b,    j, out) {
     out = ""
     for (j = a; j <= b; j++) if (sts[j] != DROP) out = out (out == "" ? "" : " ") sts[j]
@@ -231,7 +415,9 @@ function emit(a, b,    j, out) {
 }
 function flush_seg(    j, k, m, hdr, empty, body, other) {
     flush_tok()
+    rnext = 0
     if (msg == "") check_seg()
+    if (msg == "") check_gh()
     if (ntok == 0) return
     pend = 0
     # Reserved words that open the command act on the frames; the words after
@@ -439,6 +625,11 @@ function open_sub(kind,    j) {
     stq[depth] = tq
     sst[depth] = st
     sqs[depth] = qs
+    srpos[depth] = rpos
+    srst[depth] = rst
+    srtq[depth] = rtq
+    srnext[depth] = rnext
+    rpos = rnext = 0
     ntok = 0
     tok = ""
     st = ""
@@ -463,6 +654,10 @@ function close_sub(    j) {
         tq = stq[depth]
         st = sst[depth]
         qs = sqs[depth]
+        rpos = srpos[depth]
+        rst = srst[depth]
+        rtq = srtq[depth]
+        rnext = srnext[depth]
         if (q == "") addu("$"); else addq("$")
         has_tok = 1
     }
@@ -470,7 +665,7 @@ function close_sub(    j) {
 }
 BEGIN {
     q = ""; tok = ""; st = ""; qs = ""; has_tok = 0; ntok = 0; depth = 0
-    in_hd = 0; msg = ""; cfg_env = 0; runs = ""; scan = ""; insub = 0; cut = 0
+    in_hd = 0; msg = ""; verdict = "bypass"; cfg_env = alias_env = reroute = rpos = rst = rtq = rnext = 0; runs = ""; scan = ""; insub = 0; cut = 0
     META = "[[:space:];&|()<>`]"
     DROP = "\001"
     ESC_CHARS = "abfnrtvEe"
@@ -545,7 +740,7 @@ BEGIN {
             }
             if (substr(line, i, 2) == "$(") { open_sub(1); i++; continue }
             # <(...) and >(...) are substitutions inside the command's words.
-            if (c == "(" && st ~ /[<>]$/) { open_sub(1); continue }
+            if (c == "(" && st ~ /[<>]$/) { rpos = 0; open_sub(1); continue }
             if ((c == "(" || c == "|" || c == ")") && in_pattern()) {
                 pattern_char(c)
                 continue
@@ -618,7 +813,8 @@ END {
     flush_seg()
     while (nf > 0) close_compound()
     end_list()
-    if (msg != "") print "bypass " msg
+    if (msg != "") print verdict " " msg
     printf "%s", runs
+    if (reroute) print "reroute"
     print "scan " scan
 }

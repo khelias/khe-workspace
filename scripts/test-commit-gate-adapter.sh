@@ -2,19 +2,21 @@
 # Tests the Antigravity commit-gate adapter (.agents/hooks/commit-gate-adapter.sh)
 # end-to-end against .claude/hooks/commit-gate.sh in an isolated temporary
 # workspace. Runs under macOS /bin/bash 3.2 and bash 5:
-# /bin/bash scripts/test-commit-gate-adapter.sh
+# /bin/bash scripts/test-commit-gate-adapter.sh [<path to commit-gate.sh>]
+# A copy under test needs hook-bypass.awk and pii-rules.toml beside it.
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+hook="${1:-$root/.claude/hooks/commit-gate.sh}"
 tmp="$(mktemp -d)"
 trap 'rm -r -f -- "$tmp"' EXIT
 
 ws="$tmp/ws"
 mkdir -p "$ws/.agents/hooks" "$ws/.claude/hooks" "$ws/repos"
 cp "$root/.agents/hooks/commit-gate-adapter.sh" "$ws/.agents/hooks/commit-gate-adapter.sh"
-cp "$root/.claude/hooks/commit-gate.sh" "$ws/.claude/hooks/commit-gate.sh"
-cp "$root/.claude/hooks/hook-bypass.awk" "$ws/.claude/hooks/hook-bypass.awk"
-cp "$root/.claude/hooks/pii-rules.toml" "$ws/.claude/hooks/pii-rules.toml"
+cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
+cp "${hook%/*}/hook-bypass.awk" "$ws/.claude/hooks/hook-bypass.awk"
+cp "${hook%/*}/pii-rules.toml" "$ws/.claude/hooks/pii-rules.toml"
 chmod +x "$ws/.agents/hooks/commit-gate-adapter.sh" "$ws/.claude/hooks/commit-gate.sh"
 
 init_repo() {
@@ -271,7 +273,7 @@ gate_cmd "quoted \"git\" commit needs a review" 2 '"git" commit -m x' "" "includ
 gate_cmd "ANSI-C \$'commit' needs a review" 2 "git \$'commit' -m x" "" "includes code"
 gate_cmd "hex-encoded c\\x6fmmit needs a review" 2 "git \$'c\\x6fmmit' -m x" "" "includes code"
 gate_cmd "octal-encoded --no-verify blocked" 2 "KHE_REVIEW_SKIP=test git commit \$'--no-veri\\146y' -m x" "" "skips git hooks"
-gate_cmd "commit after --git-dir <dir> needs a review" 2 'git --git-dir .git commit -m x' "" "includes code"
+gate_cmd "commit after --git-dir <dir> refused" 2 'git --git-dir .git commit -m x' "" "cannot be tied to its repo"
 gate_cmd "commit after a dashed heredoc needs a review" 2 $'cat <<END-OF\nx\nEND-OF\ngit commit -m x' "" "includes code"
 # shellcheck disable=SC2016
 gate_cmd "commit inside a quoted substitution refused" 2 'echo "$(git commit -m x)"' "" "subshell"
@@ -343,6 +345,8 @@ mkdir -p "$tmp/noawk"
 cp "$ws/.claude/hooks/commit-gate.sh" "$tmp/noawk/commit-gate.sh"
 gate_cmd "missing hook-bypass.awk: non-git call passes" 0 'ls -la' "$tmp/noawk/commit-gate.sh"
 gate_cmd "missing hook-bypass.awk: git status passes" 0 'git status' "$tmp/noawk/commit-gate.sh"
+gate_cmd "missing hook-bypass.awk: gh blocked" 2 'gh pr view 1' "$tmp/noawk/commit-gate.sh" "missing or failing"
+gate_cmd "missing hook-bypass.awk: send-pack blocked" 2 'git send-pack x' "$tmp/noawk/commit-gate.sh" "missing or failing"
 gate_cmd "missing hook-bypass.awk: commit blocked" 2 'KHE_REVIEW_SKIP=test git commit -m x' "$tmp/noawk/commit-gate.sh" "missing or failing"
 
 # gate_raw <name> <exit> <payload> [<PATH>] [<substring>]
