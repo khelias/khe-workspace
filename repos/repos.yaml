@@ -67,7 +67,7 @@ repos:
     check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npm run -s test:e2e
     description: "Educational web games for the Estonian curriculum: reading, maths, logic and memory"
     visibility: public
-    homepage: https://games.khe.ee/study/
+    homepage: https://lallipall.ee/
     topics: educational-games,learning,playwright,react,typescript,vitest
   - name: khe-ai-adventure
     url: https://github.com/khelias/khe-ai-adventure.git
