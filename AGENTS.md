@@ -50,10 +50,10 @@ chain in run order, cleanup included, split only for a check
 - **Open work stands on cards**, GitHub issues in khe-meta, and nowhere else
   ([estate ADR-057](https://github.com/khelias/khe-architecture/blob/main/decisions/057-work-state-lives-on-cards-in-one-private-repo.md));
   a plan says only how. `python3 scripts/cards.py` (`-h`): before the first edit
-  of code work `list`, `new` if it has no card, `start`; then `tick`, `done`.
-  Before stopping, the operator's step goes on it (`yours`, `review`), as does a
-  service or job switched off or on (`note`). At most three with a plan run; the
-  label `öösel` is the operator's alone to add.
+  of code work `list`, `new` if it has none, `start`; then `tick`, `done`. Its
+  `#<n>` opens the session's title. Before stopping, the operator's step goes on
+  it (`yours`, `review`), as does a service or job switched off/on (`note`). At
+  most three with a plan run; the label `öösel` is the operator's alone.
 - Before writing, ask only what changes the result and no code, doc, transcript
   or default answers; take a clearly better, easily undone option and report it.
   Always ask about money, prints, deletions, looks, wording and Boundaries.
