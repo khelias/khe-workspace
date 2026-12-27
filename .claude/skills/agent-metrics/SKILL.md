@@ -9,9 +9,8 @@ The numbers on `khe.ee/agents/` and `/agents/inside/` come from
 `metrics/agent-loop.json` and `metrics/agent-cost.json` in
 khe-architecture, which this refreshes once a week (estate ADR-044). The
 script reads the plans' `**Caught:**` lines that `retro` writes, so a retro
-does not run it. In the work account's instance, where `git push` is
-refused, stop with one line saying the numbers wait for a session that can
-push.
+does not run it. In an instance that refuses `git push`, stop with one line
+saying the numbers wait for a session that can push.
 
 1. In `repos/khe-architecture` on a clean `main`, `git pull --ff-only`.
    Not on `main`, dirty, or the pull fails: stop with one line naming why.

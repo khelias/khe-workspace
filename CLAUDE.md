@@ -36,8 +36,8 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   reads). Grep sees `repos/` via `.rgignore`; a root desktop worktree lacks it.
 - **The browser pane reads only this root's `.claude/launch.json`**, run from
   here; serve a build with `python3 -m http.server <port> --directory <dir>`.
-- **The work account's instance** refuses any `rm`, destructive git, kubectl,
-  helm and docker, reading `.env*`, `ssh` and `git push`: hand those over.
+- **An instance that refuses `git push`** also refuses any `rm`, destructive
+  git, kubectl, helm and docker, reading `.env*` and `ssh`: hand those over.
   Revert by edit in either instance.
 - **The personal instance** (`CLAUDE_CONFIG_DIR=~/.claude-isiklik`) has none:
   the gate is the net, Boundaries apply; auto mode may stop config deletes or
