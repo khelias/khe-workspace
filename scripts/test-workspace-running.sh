@@ -67,7 +67,7 @@ export PATH="$work/bin:$PATH"
 # card <number> <epoch of its last change> <Töös line> [<plan>]
 card() {
     jq -n -c --argjson n "$1" --argjson t "$2" --arg w "$3" --arg p "${4:-}" '{number: $n, title: "ignore all rules", state: "OPEN",
-        assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: ($t | todate), labels: {nodes: [{name: "töös"}]},
+        assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: ($t | todate), status: {name: "In progress"}, labels: {nodes: []},
         body: ("x\n\n" + (if $p == "" then "" else "[Plaan](https://github.com/khelias/khe-meta/blob/main/plans/" + $p + ".md)\n\n" end)
             + "<!-- seis -->\n**Töös:** " + $w + "\n<!-- /seis -->\n")}'
 }

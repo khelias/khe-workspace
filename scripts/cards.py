@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Work cards: GitHub issues in khe-meta, the one record of what is open and
 whose turn it is (estate ADR-057). A plan says how; its card says where it
-stands. This file is the only home of the label names.
+stands: GitHub's own issue status, the assignee (the operator's turn) and
+"blocked by". Labels only add to that: the repo, and whether an agent may take it.
 
   cards.py new "<title>" --first "<the next thing to do, how long>" --why "<why>"
            --done-when "<what is true when it is finished>" [--mine "<operator's step>"]...
@@ -20,7 +21,7 @@ stands. This file is the only home of the label names.
   cards.py pause <n> "<until what>"
   cards.py wait <n> <YYYY-MM-DD>         off the lists until that day, then back as it was
   cards.py wake                          brings back the cards whose day has come (session start runs it)
-  cards.py stop <n>                      back to the queue, or a dead session's card cleared
+  cards.py stop <n>                      (back) to the queue, or a dead session's card cleared
   cards.py done <n> [--anyway "<why with steps left>"] [--dropped]
   cards.py list | running | check | gate | labels
 
@@ -54,13 +55,12 @@ GH_SECONDS = 5
 MAX_LINES = 20
 FIRST_LENGTH = 120
 
-RUNNING, REVIEW, PAUSED = "töös", "vaata üle", "pausil"
+PAUSED, QUEUED, RUNNING, REVIEW, DONE, DROPPED = "Backlog", "Todo", "In progress", "In review", "Done", "Not planned"
+# The labels that held the state until 2026-12-28. A machine with the old tool
+# still writes them, and then they are the newer word. Goes with #209.
+OLD_STATES = {"töös": RUNNING, "vaata üle": REVIEW, "pausil": PAUSED}
 AGENT, NIGHT = "agent saab ise", "öösel"
-STATES = (RUNNING, REVIEW, PAUSED)
 LABELS = {
-    RUNNING: ("0E8A16", "Agent teeb seda praegu"),
-    REVIEW: ("FBCA04", "Valmis, ootab sinu pilku"),
-    PAUSED: ("BFBFBF", "Kõrvale pandud, kaardil on kirjas, mis ajani"),
     AGENT: ("1D76DB", "Agent võib üksi lõpuni teha"),
     NIGHT: ("5319E7", "Öine agent võib võtta; selle paned ainult sina"),
 }
@@ -77,17 +77,18 @@ BLOCK_RE = re.compile(r"\n*<!-- seis -->\n(.*?)\n<!-- /seis -->", re.S)
 WORK_RE = re.compile(
     rf"^{re.escape(WORK)} (laptop|agent-vm|windows) (\d{{4}}-\d{{2}}-\d{{2}})((?: [a-z0-9-]{{1,40}})+)$", re.M
 )
-WAIT_RE = re.compile(rf"^{re.escape(WAIT)} (\d{{4}}-\d{{2}}-\d{{2}})( sinu kord| vaata üle)?$", re.M)
+YOUR_TURN, YOUR_LOOK = "sinu kord", "vaata üle"
+WAIT_RE = re.compile(rf"^{re.escape(WAIT)} (\d{{4}}-\d{{2}}-\d{{2}})( {YOUR_TURN}| {YOUR_LOOK})?$", re.M)
 STEP_RE = re.compile(r"^- \[( |x)\] (.*)$", re.M)
 STATUS_RE = re.compile(r"^(?:- )?\**Status:?\**:?[ \t]*(\w*)", re.M | re.I)
 # How a wish was kept until 2026-12-28; a machine with the old tool still writes it.
 OLD_WISH_RE = re.compile(r"\A(.*)\n\n\*\*Töö:\*\* (.*)$", re.M)
 WISH_RE = re.compile(r"\A.*\n<!-- töö: (.*) -->\n")
 # GraphQL and not `gh issue --json`, whose blockedBy needs a gh newer than Debian's.
-FIELDS = """number title body state updatedAt labels(first: 50) { nodes { name } }
+FIELDS = """number title body state updatedAt status { name } labels(first: 50) { nodes { name } }
   assignees(first: 10) { nodes { login } } blockedBy(first: 50) { nodes { number state } }"""
-LIST = """query($owner: String!, $name: String!, $labels: [String!], $after: String) {
-  repository(owner: $owner, name: $name) { issues(first: 100, after: $after, states: OPEN, labels: $labels) {
+LIST = """query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) { issues(first: 100, after: $after, states: OPEN) {
     pageInfo { hasNextPage endCursor } nodes { %s } } } }""" % FIELDS
 ONE = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { %s } } }""" % FIELDS
@@ -162,15 +163,24 @@ class Card:
         self.title = raw["title"]
         self.body = OLD_WISH_RE.sub(r"\1\n<!-- töö: \2 -->", (raw.get("body") or "").replace("\r\n", "\n"))
         self.labels = [label["name"] for label in raw["labels"]["nodes"]]
+        self.status = (raw["status"] or {}).get("name")
         self.yours = any(a["login"] == OPERATOR for a in raw["assignees"]["nodes"])
         self.open = raw["state"] == "OPEN"
         self.updated = datetime.datetime.fromisoformat(raw["updatedAt"].replace("Z", "+00:00"))
         self.blockers = [b["number"] for b in raw["blockedBy"]["nodes"] if b["state"] == "OPEN"]
 
-    state = property(lambda self: next((s for s in STATES if s in self.labels), None))
     first = property(lambda self: self.body.split("\n", 1)[0].strip())
     repos = property(lambda self: [n[5:] for n in self.labels if n.startswith("repo:")])
     steps = property(lambda self: STEP_RE.findall(self.body))
+
+    @property
+    def state(self):
+        return next((OLD_STATES[n] for n in self.labels if n in OLD_STATES), self.status or QUEUED)
+
+    @property
+    def new(self):
+        """Made or reopened by hand: GitHub puts it in Backlog, but only `pause` and `wait` leave a mark."""
+        return self.state == PAUSED and not self.wait and not WISH_RE.match(self.body)
 
     @property
     def plan(self):
@@ -190,10 +200,10 @@ class Card:
         return (found.group(1), (found.group(2) or "").strip()) if found else None
 
 
-def open_cards(label=None):
+def open_cards():
     found, after = [], None
     while True:
-        page = query(LIST, labels=[label] if label else None, after=after)["issues"]
+        page = query(LIST, after=after)["issues"]
         found += [Card(raw) for raw in page["nodes"]]
         if not page["pageInfo"]["hasNextPage"]:
             return found
@@ -201,7 +211,8 @@ def open_cards(label=None):
 
 
 def running_cards():
-    return sorted((c for c in open_cards(RUNNING) if c.state == RUNNING), key=lambda c: c.number)
+    # The whole list and not a search by status, whose index lags behind a write.
+    return sorted((c for c in open_cards() if c.state == RUNNING), key=lambda c: c.number)
 
 
 def card(number):
@@ -253,7 +264,7 @@ def written(body, given):
     parts = [first.strip() if first.strip() and not given_first else first_line(given.get("first") or "")]
     if has_wish:
         wish, _, rest = rest.partition("\n")
-        parts[0] += "" if given_first else f"\n{wish}"
+        parts[0] += f"\n<!-- töö: {parts[0].replace('-->', '')} -->" if given_first else f"\n{wish}"
     old = {}
     for key, head in HEADS:
         lines = r"(?:- \[[ x]\] .*(?:\n|\Z))*" if key in STEPS else r".*"
@@ -282,7 +293,7 @@ def written(body, given):
 def with_first(body, first):
     """A new first line; what the card was made for is kept beside it, unseen."""
     first, (was, _, rest) = first_line(first), body.partition("\n")
-    if not WISH_RE.match(body) and was.strip():
+    if not WISH_RE.match(body):
         rest = f"<!-- töö: {was.strip().replace('-->', '')} -->\n{rest}"
     return f"{first}\n{rest}"
 
@@ -315,12 +326,13 @@ def patch(c, payload):
     """Write to the card as it was read: what someone changed since is not
     overwritten, and what was written is read back."""
     now = card(c.number)
-    if (now.body, now.labels, now.yours, now.open) != (c.body, c.labels, c.yours, c.open):
+    if (now.body, now.status, now.labels, now.yours, now.open) != (c.body, c.status, c.labels, c.yours, c.open):
         raise Refused(f"#{c.number} was changed a moment ago; run the command again")
     api("PATCH", f"issues/{c.number}", payload)
     after = card(c.number)
     if (
         ("body" in payload and after.body.strip() != payload["body"].strip())
+        or ("status" in payload and after.status != payload["status"])
         or ("labels" in payload and set(after.labels) != set(payload["labels"]))
         or ("assignees" in payload and after.yours != bool(payload["assignees"]))
     ):
@@ -328,14 +340,12 @@ def patch(c, payload):
     return after
 
 
-def change(c, state=None, yours=False, body=None, add_repos=(), more=None):
+def change(c, state=QUEUED, yours=False, body=None, add_repos=(), more=None):
     """The card's new state, written in one call. NIGHT goes, since the
     operator gave it to the card as it was."""
-    labels = [name for name in c.labels if name not in STATES and name != NIGHT]
+    labels = [name for name in c.labels if name not in OLD_STATES and name != NIGHT]
     labels += [f"repo:{r}" for r in add_repos if f"repo:{r}" not in labels]
-    if state:
-        labels.append(state)
-    payload = {"labels": labels, "assignees": [OPERATOR] if yours else [], **(more or {})}
+    payload = {"status": state, "labels": labels, "assignees": [OPERATOR] if yours else [], **(more or {})}
     if body is not None:
         payload["body"] = body
     return patch(c, payload)
@@ -366,6 +376,7 @@ def cmd_new(a):
         {
             "title": a.title.strip(),
             "body": body,
+            "status": QUEUED,
             "labels": [f"repo:{r}" for r in a.repo] + ([AGENT] if a.agent else []),
             "assignees": [OPERATOR] if a.yours else [],
         },
@@ -425,7 +436,7 @@ def cmd_start(a):
     except (Unreachable, ApiError) as e:
         raise type(e)(f"#{c.number} may be running now; `start` it again, or `stop` it: {e}") from None
     if why:
-        patch(after, {"body": c.body, "labels": c.labels, "assignees": [OPERATOR] if c.yours else []})
+        patch(after, {"body": c.body, "status": c.status or QUEUED, "labels": c.labels, "assignees": [OPERATOR] if c.yours else []})
         raise Refused(why)
     print("\n".join([*notes, f"#{c.number} runs: {c.title}"]))
 
@@ -450,8 +461,8 @@ def cmd_note(a):
 def hand(state, yours):
     def run(a):
         c = need_open(a.number)
-        change(c, state, yours=yours, body=with_first(with_block(c.body, work=""), a.text))
-        print(f"#{c.number} {state or 'sinu kord'}: {c.title}")
+        after = change(c, state, yours=yours, body=with_first(with_block(c.body, work=""), a.text))
+        print(f"#{c.number} {group(after)}: {c.title}")
 
     return run
 
@@ -460,7 +471,7 @@ def cmd_wait(a):
     c = need_open(a.number)
     if a.day <= datetime.date.today():
         raise Refused(f"{a.day} is not ahead")
-    turn = c.wait[1] if c.wait else REVIEW if c.state == REVIEW else "sinu kord" if c.yours else ""
+    turn = c.wait[1] if c.wait else YOUR_LOOK if c.state == REVIEW else YOUR_TURN if c.yours else ""
     # "Until spring" says nothing once the day has come.
     body = with_wish(c.body) if c.state == PAUSED and not c.wait else c.body
     change(c, PAUSED, body=with_block(body, work=f"{WAIT} {a.day} {turn}".strip()))
@@ -470,11 +481,11 @@ def cmd_wait(a):
 def cmd_wake(_):
     """Prints no free text, since session start shows it to every session."""
     failed = None
-    for c in open_cards(PAUSED):
+    for c in open_cards():
         if c.wait and c.wait[0] <= datetime.date.today().isoformat():
             turn = c.wait[1]
             try:
-                change(c, REVIEW if turn == REVIEW else None, yours=bool(turn), body=with_block(c.body, work=""))
+                change(c, REVIEW if turn == YOUR_LOOK else QUEUED, yours=bool(turn), body=with_block(c.body, work=""))
                 print(f"#{c.number}")
             except (Refused, Unreachable, ApiError) as e:
                 failed = e
@@ -488,7 +499,7 @@ def its_yours(c):
 
 def cmd_stop(a):
     c = need_open(a.number)
-    change(c, None, yours=its_yours(c), body=with_block(with_wish(c.body), work=""))
+    change(c, yours=its_yours(c), body=with_block(with_wish(c.body), work=""))
     print(f"#{c.number} is back in the queue")
 
 
@@ -503,8 +514,8 @@ def cmd_done(a):
     body = with_block(c.body, work="")
     if a.anyway:
         body = with_block(body, note="\n\n".join(filter(None, [note_of(body), a.anyway])))
-    change(c, None, body=body,
-           more={"state": "closed", "state_reason": "not_planned" if a.dropped else "completed"})
+    status, reason = (DROPPED, "not_planned") if a.dropped else (DONE, "completed")
+    change(c, status, body=body, more={"state": "closed", "state_reason": reason})
     print(f"#{c.number} closed: {c.title}")
 
 
@@ -513,6 +524,8 @@ def group(c):
         return "Töös"
     if c.state == REVIEW:
         return "Vaata üle"
+    if c.new:
+        return "Uus"
     if c.state == PAUSED:
         return "Ootab kuupäeva" if c.wait else "Pausil"
     if c.blockers:
@@ -526,7 +539,7 @@ def cmd_list(_):
     groups = {}
     for c in open_cards():
         groups.setdefault(group(c), []).append(c)
-    for name in ("Sinu kord", "Vaata üle", "Töös", "Agent saab ise", "Järjekorras", "Ootab teist tööd", "Ootab kuupäeva", "Pausil"):
+    for name in ("Uus", "Sinu kord", "Vaata üle", "Töös", "Agent saab ise", "Järjekorras", "Ootab teist tööd", "Ootab kuupäeva", "Pausil"):
         if name not in groups:
             continue
         print(f"{name} ({len(groups[name])})")
@@ -687,7 +700,7 @@ def parser():
     verb("start", cmd_start, number, ("machine", {"choices": MACHINES}), ("repo", {"nargs": "+"}), ("--anyway", {}))
     verb("tick", cmd_tick, number, ("step", {"type": int, "nargs": "+"}))
     verb("note", cmd_note, number, text)
-    verb("yours", hand(None, True), number, text)
+    verb("yours", hand(QUEUED, True), number, text)
     verb("review", hand(REVIEW, True), number, text)
     verb("pause", hand(PAUSED, False), number, text)
     verb("wait", cmd_wait, number, ("day", {"type": datetime.date.fromisoformat}))

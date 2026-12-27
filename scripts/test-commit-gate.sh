@@ -237,11 +237,11 @@ cat "$tmp/cards.json"
 EOF
 chmod +x "$bin/gh"
 PATH="$bin:$PATH"
-# card <number> <label> <plan or -> <repo>...: one issue as gh prints it.
+# card <number> <status> <plan or -> <repo>...: one issue as gh prints it.
 card() {
-    local n="$1" l="$2" p="$3"; shift 3
-    jq -n -c --argjson n "$n" --arg l "$l" --arg p "$p" '{number: $n, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []},
-        updatedAt: "2026-12-27T10:00:00Z", labels: {nodes: ([$l, ($ARGS.positional[] | "repo:" + .)] | map({name: .}))},
+    local n="$1" s="$2" p="$3"; shift 3
+    jq -n -c --argjson n "$n" --arg s "$s" --arg p "$p" '{number: $n, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []},
+        updatedAt: "2026-12-27T10:00:00Z", status: {name: $s}, labels: {nodes: ($ARGS.positional | map({name: ("repo:" + .)}))},
         body: ("x\n\n" + if $p == "-" then "" else "[Plaan](https://github.com/khelias/khe-meta/blob/main/plans/" + $p + ".md)" end
             + "\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 " + ($ARGS.positional | join(" ")) + "\n<!-- /seis -->\n")}' --args "$@"
 }
@@ -258,7 +258,7 @@ yaml="$ws/repos/repos.yaml"; cp "$yaml" "$tmp/yaml-off"
 { echo "cards: true"; cat "$tmp/yaml-off"; } > "$tmp/yaml-on"; cp "$tmp/yaml-on" "$yaml"
 
 repo; rn="${r##*/}"; lines 5 > "$r/a.py"; git -C "$r" add a.py
-cards "$(card 7 töös - "$rn")" "$(card 8 töös - other)" "$(card 9 pausil - "$rn")" "$(card 77 töös - "$rn")"
+cards "$(card 7 'In progress' - "$rn")" "$(card 8 'In progress' - other)" "$(card 9 Backlog - "$rn")" "$(card 77 'In progress' - "$rn")"
 check "a running card this session started passes" 0 "$r" "git commit -m x" "$(started s7 7)"
 check "no card is blocked" 2 "$r" "git commit -m x" "$reviewed" "no work card started in this session"
 check "a card another session started is blocked" 2 "$r" "git commit -m x" "$(started s78 78)" "no work card started"
@@ -290,14 +290,14 @@ check "another GitHub error is blocked" 2 "$r" "git commit -m x" "$(started s7 7
 printf 'x\n' > "$r/n.md"; git -C "$r" reset -q; rm "$r/a.py"; git -C "$r" add n.md
 check "a docs commit needs no card" 0 "$r" "git commit -m x" "$reviewed"
 lines 300 > "$r/a.py"; git -C "$r" add a.py
-cards "$(card 7 töös good "$rn")" "$(card 8 töös other-plan "$rn")" "$(card 9 töös - "$rn")"
+cards "$(card 7 'In progress' good "$rn")" "$(card 8 'In progress' other-plan "$rn")" "$(card 9 'In progress' - "$rn")"
 plan_and() { local f; f="$(started "$1" "$2")"; read_row /w/repos/khe-meta/plans/good.md >> "$f"; printf '%s' "$f"; }
 check "a large commit under its plan's card passes" 0 "$r" "git commit -m x" "$(plan_and p7 7)"
 check "under another plan's card it is blocked" 2 "$r" "git commit -m x" "$(plan_and p8 8)" "commit under the card that names it"
 check "under a card with no plan too" 2 "$r" "git commit -m x" "$(plan_and p9 9)" "commit under the card that names it"
 check "a card skip leaves the plan rule as it was" 0 "$r" 'KHE_CARD_SKIP="x" git commit -m x' "$with_plan"
 printf 'echo x\n' > "$ws/tool.sh"; printf 'repos/\n.claude/\nscripts/\n' > "$ws/.gitignore"
-cards "$(card 7 töös - khe-workspace)"
+cards "$(card 7 'In progress' - khe-workspace)"
 check "the root is khe-workspace on a card" 0 "$ws" "git commit -m x" "$(started s7 7)"
 rm "$ws/tool.sh" "$ws/.gitignore"
 r="$ws/repos/records"; lines 5 > "$r/b.py"

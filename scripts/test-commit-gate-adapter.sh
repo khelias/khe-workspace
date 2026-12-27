@@ -224,7 +224,7 @@ cat "$tmp/cards.json"
 EOF
 chmod +x "$tmp/bin/gh"
 jq -n '{number: 7, title: "t", state: "OPEN", assignees: {nodes: []}, blockedBy: {nodes: []}, updatedAt: "2026-12-27T10:00:00Z",
-    labels: {nodes: [{name: "töös"}]}, body: "x\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 priv-repo\n<!-- /seis -->"}
+    status: {name: "In progress"}, labels: {nodes: []}, body: "x\n\n<!-- seis -->\n**Töös:** laptop 2026-12-27 priv-repo\n<!-- /seis -->"}
     | {data: {repository: {issues: {pageInfo: {hasNextPage: false}, nodes: [.]}}}}' > "$tmp/cards.json"
 old_path="$PATH"; PATH="$tmp/bin:$PATH"
 cp "$ws/repos/repos.yaml" "$tmp/repos.yaml"

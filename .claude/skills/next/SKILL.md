@@ -64,6 +64,9 @@ python3 scripts/docs-check.py --meta
 
 The cards, by the groups `cards.py list` prints:
 
+- **Uus** was made, reopened or moved to Backlog by hand on GitHub: read it,
+  give it the form with `cards.py write` if it has none, then `stop` puts it in
+  the queue, `yours` with the operator, `pause` aside.
 - **Töös** runs now, on some machine. What `check` says of it (no commit in
   six hours, no session named) is an item for the operator to confirm or
   clear with `stop`: it may have ended, or be a run on the other machine
