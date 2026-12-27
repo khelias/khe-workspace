@@ -94,11 +94,11 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   or advising; say what it rests on and what is unchecked, invent no reason.
 - **Keep effort and payoff in proportion.** Say what the existing data,
   hardware or prints give before proposing money, a weekend or a new print.
-- **Ask when people actually do the thing before optimising timing.** Pin down
-  the moment that matters, not the whole window.
+- **Ask when people actually do the thing before optimising its timing.**
 - **Look for what exists first**: earlier work, then ready-made tools; our code
-  only fills the gap. Count what a choice adds to the whole estate: a program or
-  a hand step for each product means looking for a shared way first.
+  fills the gap. A program or hand step per product: find a shared way first.
+- **Fix the cause, not the symptom.** A knowing stopgap is named as one in the
+  report, and its real fix gets a card.
 - **Prefer the current stable version; write longer plans to a file.**
 - **One fact, one place on the page.** Before adding a summary, panel or
   shortcut, check whether what it repeats sits right below it.
