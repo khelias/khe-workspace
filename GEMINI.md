@@ -41,5 +41,10 @@ alongside this file.
   Where they name Claude tools: the question card is `ask_question`, a subagent is
   `invoke_subagent` (using the matching agent in `.agents/agents/`), and `/goal`
   is user-triggered in the Antigravity chat UI.
-- **UI verification.** Start local dev servers via `run_command` (`IsDaemon: true`) and
-  inspect mobile and desktop widths with the `browser` subagent.
+- **Antigravity tools and workflow.** Use the built-in `browser` subagent for
+  mobile and desktop UI checks (start local servers via `run_command` with
+  `IsDaemon: true`), `image-generator` for visual drafts and illustrations, and
+  `run_workflow` for parallel multi-repo audits or fan-out work. Recommend
+  `/grill-me` before tricky plans, `/goal` for hands-off runs, `Orchestrator`
+  for mechanical multi-step work, and `Neon` for reviews (including cross-model
+  reviews of Claude branches and plans).
