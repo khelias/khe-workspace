@@ -194,12 +194,6 @@ repo:
 
 ## Pushes
 
-`scripts/workspace.sh push` is the operator's own command, and the gate refuses
-it too: it pushes every repo from inside a script, where the rules below do not
-read. It wants a terminal and a typed `jah`, refuses a shell that carries
-Claude Code's variables, and leaves out repos marked `pr: true`. The gate does
-not see the app's Terminal panel, so an agent does not run it there either.
-
 Estate ADR-023 keeps these with the operator; the gate refuses:
 
 - any force push (`--force*`, `-f`, `--mirror`, a `+ref`), also one that

@@ -118,13 +118,6 @@ if [[ "$scan" =~ $sweep_add || "$scan" =~ $sweep_commit ]]; then
     exit 2
 fi
 
-# It pushes every repo at once, from inside a script the rules below cannot read.
-workspace_push="(^|[;&|(\`[:space:]/])workspace\.sh[[:space:]]+push([[:space:]]|;|\$)"
-if [[ "$scan" =~ $workspace_push ]]; then
-    echo "commit-gate: 'workspace.sh push' is the operator's own command; blocked. Hand it over instead." >&2
-    exit 2
-fi
-
 # git@host:owner/repo, ssh://git@host:22/owner/repo.git and https://host/owner/repo
 # all become host/owner/repo, and GitHub's other host names become github.com.
 # Takes the URL in lower case.
