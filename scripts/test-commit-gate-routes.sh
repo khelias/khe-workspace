@@ -101,6 +101,10 @@ no "repos/sites" "$homelab" "pushd $sites && git push origin main" "cd $sites &&
 no "Estate ADR-023" "$homelab" 'git push origin +feat' 'git push -f origin feat' 'git push -uf origin feat' 'git push --forc origin feat' 'git push --mi origin' \
     'git push --pr origin' 'git push --delete origin main' 'git push -d origin main' 'git push origin :main' 'git push origin $(echo main)' 'git push origin ${B}' \
     'git 2>/dev/null push -f origin feat' 'git push 2> /dev/null -f origin feat'
+no "the operator's own command" "$ws" 'scripts/workspace.sh push' './scripts/workspace.sh push' 'bash scripts/workspace.sh push' \
+    'echo jah | scripts/workspace.sh push' "cd $ws && scripts/workspace.sh  push; true" 'env -u CLAUDECODE scripts/workspace.sh push' \
+    'script -q /dev/null scripts/workspace.sh push' 'scripts/workspace.sh "push"'
+ok "$ws" 'scripts/workspace.sh status' 'bash scripts/test-workspace-push.sh' 'grep -n "workspace.sh push" README.md'
 no "stage files other sessions" "$homelab" 'git add .' 'git add "."' 'git add :/' 'git add -A' 'git add -u'
 no "same-call 'git add --force'" "$homelab" 'git add -f x && git commit -m x'
 no "skips git hooks" "$homelab" 'git 2>/dev/null commit --no-verify -m x' 'git commit -m <(echo x) -n' 'git commit -m x >out -n' 'git commit > "$(echo x)" -n -m y' \

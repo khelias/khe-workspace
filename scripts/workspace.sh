@@ -9,8 +9,12 @@
 #                                 only reported
 #   scripts/workspace.sh running  the work cards and plans in khe-meta marked as running now,
 #                                 " quiet <h>h" after six hours without a commit
+#   scripts/workspace.sh push     the operator's own push: shows the commits that wait on
+#                                 main in every repo, asks, then pushes exactly those. Not
+#                                 for agents: it needs a terminal and a typed answer
 #
-# Tests: scripts/test-workspace-sync.sh, scripts/test-workspace-running.sh.
+# Tests: scripts/test-workspace-sync.sh, scripts/test-workspace-running.sh,
+# scripts/test-workspace-push.sh.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -191,11 +195,96 @@ cmd_running() {
     fi
 }
 
+# "true" for a repo whose main moves only through a pull request.
+takes_pr() {
+    awk -v want="$1" '
+        /^[[:space:]]*- name:/ { sub(/.*name:[[:space:]]*/, ""); name = $0; next }
+        name == want && /^[[:space:]]*pr:[[:space:]]*true[[:space:]]*$/ { print "true"; exit }
+    ' "$manifest"
+}
+
+# The operator reads this one, so it speaks Estonian.
+cmd_push() {
+    if [[ -n "${CLAUDECODE:-}${AI_AGENT:-}" || ! -t 0 || ! -t 1 ]]; then
+        echo "workspace.sh push on operaatori käsk: käivita see ise terminalis" >&2
+        return 1
+    fi
+
+    if [[ ! -d "$root/.git" ]]; then
+        echo "Siin on töökoopia: käivita see põhikaustas" >&2
+        return 1
+    fi
+
+    local names=(khe-workspace) dirs=("$root") ready=() shas=() name dir sha counts behind ahead i answer failed=0
+    while IFS=$'\t' read -r name _ _; do
+        names+=("$name")
+        dirs+=("$root/repos/$name")
+    done < <(entries)
+
+    for i in "${!dirs[@]}"; do
+        name="${names[$i]}" dir="${dirs[$i]}"
+        [[ -d "$dir/.git" ]] || continue
+        if ! git -C "$dir" fetch --quiet origin 2>/dev/null; then
+            echo "$name: GitHubi ei saanud kätte, jätan vahele"
+            failed=1
+            continue
+        fi
+        # Everything below reads this commit: a session may commit meanwhile.
+        if ! sha="$(git -C "$dir" rev-parse --verify --quiet refs/heads/main)" ||
+            ! counts="$(git -C "$dir" rev-list --left-right --count "origin/main...$sha" 2>/dev/null)"; then
+            echo "$name: main'i ei saa GitHubiga võrrelda, jätan vahele"
+            failed=1
+            continue
+        fi
+        read -r behind ahead <<<"$counts"
+        ((ahead > 0)) || continue
+        if [[ -n "$(takes_pr "$name")" ]]; then
+            echo "$name: $ahead ootab, aga see repo vajab PR-i, jätan vahele"
+        elif ((behind > 0)); then
+            echo "$name: $ahead ootab, aga GitHubis on $behind uuemat, jätan vahele"
+        else
+            echo "$name:"
+            # Control characters in a subject could hide a line from the operator.
+            git -C "$dir" --no-pager log --reverse --format='  %h %s (%ar)' "origin/main..$sha" |
+                LC_ALL=C tr -d '\000-\010\013-\037\177'
+            ready+=("$i")
+            shas[$i]="$sha"
+        fi
+    done
+
+    if ((${#ready[@]} == 0)); then
+        if ((failed)); then
+            echo "Kõiki reposid ei saanud vaadata, midagi ei lükatud üles."
+        else
+            echo "Midagi ei ole üles lükata."
+        fi
+        return "$failed"
+    fi
+    read -r -p "Lükkan need üles? [jah/ei] " answer || answer=""
+    if [[ "$answer" != jah ]]; then
+        echo "Midagi ei lükatud üles."
+        return 0
+    fi
+    for i in "${ready[@]}"; do
+        if ! git -C "${dirs[$i]}" merge-base --is-ancestor "${shas[$i]}" refs/heads/main; then
+            echo "${names[$i]}: commit muudeti vahepeal ära, jätan vahele" >&2
+            failed=1
+        elif git -C "${dirs[$i]}" push --quiet --no-follow-tags origin "${shas[$i]}:refs/heads/main"; then
+            echo "${names[$i]}: üleval"
+        else
+            echo "${names[$i]}: ei läinud üles" >&2
+            failed=1
+        fi
+    done
+    return "$failed"
+}
+
 case "${1:-}" in
     clone)   cmd_clone ;;
     pull)    cmd_pull ;;
     status)  cmd_status ;;
     sync)    cmd_sync ;;
     running) cmd_running ;;
-    *) echo "usage: $0 clone|pull|status|sync|running" >&2; exit 2 ;;
+    push)    cmd_push ;;
+    *) echo "usage: $0 clone|pull|status|sync|running|push" >&2; exit 2 ;;
 esac

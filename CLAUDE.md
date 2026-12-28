@@ -38,7 +38,7 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   here; serve a build with `python3 -m http.server <port> --directory <dir>`.
 - **An instance that refuses `git push`** also refuses any `rm`, destructive
   git, kubectl, helm and docker, reading `.env*` and `ssh`: hand those over.
-  Revert by edit in either instance.
+  Pushes to `main` go over as `scripts/workspace.sh push`. Revert by edit.
 - **The personal instance** (`CLAUDE_CONFIG_DIR=~/.claude-isiklik`) has none:
   the gate is the net, Boundaries apply; auto mode may stop config deletes or
   bulk scripts, not inline Python on named entities. On agent-vm (`~/khe`) its
