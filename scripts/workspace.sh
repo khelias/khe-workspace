@@ -7,10 +7,14 @@
 #   scripts/workspace.sh sync     fast-forward each repo that is on a clean main,
 #                                 one line for each that needs a look; the root is
 #                                 only reported
+#   scripts/workspace.sh deps [repo]...  npm ci where the lock file is newer than the
+#                                 install, and the browsers the repo's tests use; all
+#                                 repos, or the named folders of repos/ (a worktree too)
 #   scripts/workspace.sh running  the work cards and plans in khe-meta marked as running now,
 #                                 " quiet <h>h" after six hours without a commit
 #
-# Tests: scripts/test-workspace-sync.sh, scripts/test-workspace-running.sh.
+# Tests: scripts/test-workspace-sync.sh, scripts/test-workspace-deps.sh,
+# scripts/test-workspace-running.sh.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -76,6 +80,54 @@ cmd_status() {
     done < <(entries)
 }
 
+# The packages of a folder are missing or older than its lock file.
+deps_stale() {
+    [[ -f "$1/package-lock.json" ]] || return 1
+    [[ ! -f "$1/node_modules/.package-lock.json" || "$1/package-lock.json" -nt "$1/node_modules/.package-lock.json" ]]
+}
+
+# Installing runs the packages' own scripts, so a session does it, inside its
+# sandbox, and never the session start.
+cmd_deps() {
+    local names=("$@") name dir log rc=0 configs browsers
+    if ((${#names[@]} == 0)); then
+        while IFS=$'\t' read -r name _ _; do names+=("$name"); done < <(entries)
+    fi
+    log="$(mktemp)"
+    for name in "${names[@]}"; do
+        dir="$root/repos/$name"
+        if [[ ! -d "$dir" ]]; then
+            echo "  missing $name"
+            rc=1
+            continue
+        fi
+        [[ -f "$dir/package-lock.json" ]] || continue
+        if deps_stale "$dir"; then
+            if ! (cd "$dir" && npm ci --no-audit --no-fund) >"$log" 2>&1 </dev/null; then
+                echo "  failed  $name (npm ci)"
+                tail -n 5 "$log" | sed 's/^/          /'
+                rc=1
+                continue
+            fi
+            echo "  npm ci  $name"
+        fi
+        [[ -d "$dir/node_modules/playwright-core" ]] || continue
+        browsers=(chromium)
+        configs="$(cd "$dir" && cat ./*playwright*.config.* ./*/*playwright*.config.* 2>/dev/null)" || true
+        if grep -qE 'webkit|Safari|iPhone|iPad' <<<"$configs"; then browsers+=(webkit); fi
+        # Says nothing and takes a moment when they are there.
+        if ! (cd "$dir" && node node_modules/playwright-core/cli.js install "${browsers[@]}") >"$log" 2>&1 </dev/null; then
+            echo "  failed  $name (the test browsers: ${browsers[*]})"
+            tail -n 5 "$log" | sed 's/^/          /'
+            rc=1
+        elif grep -q 'downloaded to' "$log"; then
+            echo "  browser $name (${browsers[*]})"
+        fi
+    done
+    rm -f "$log"
+    return "$rc"
+}
+
 # Sync runs outside agent-vm's sandbox, and hooks, fsmonitor and the pager are
 # commands a repo can carry, so no sync git call may start them.
 sgit=(git --no-pager -c core.hooksPath=/dev/null -c core.fsmonitor=false)
@@ -113,8 +165,8 @@ sync_repo() {
         before="$("${sgit[@]}" -C "$dir" rev-parse HEAD)" || return 1
         if ! "${sgit[@]}" -C "$dir" merge --ff-only --quiet '@{upstream}' >/dev/null 2>&1; then
             echo "  failed  $name (fast-forward failed)"
-        elif ! "${sgit[@]}" -C "$dir" diff --quiet "$before" HEAD -- ':(glob)**/package-lock.json'; then
-            echo "  npm ci  $name (package-lock.json changed)"
+        elif ! "${sgit[@]}" -C "$dir" diff --quiet "$before" HEAD -- ':(glob)*/**/package-lock.json'; then
+            echo "  npm ci  $name (a folder's package-lock.json changed, run npm ci there)"
         fi
     fi
 }
@@ -174,6 +226,9 @@ cmd_sync() {
             sync_repo "${names[$i]}" "${dirs[$i]}" "$( ((i == 0)) && echo report)" \
                 || echo "  failed  ${names[$i]} (could not be read)"
         fi
+        if ((i > 0)) && deps_stale "${dirs[$i]}"; then
+            echo "  npm ci  ${names[$i]} (old packages, run scripts/workspace.sh deps)"
+        fi
     done
 }
 
@@ -196,6 +251,7 @@ case "${1:-}" in
     pull)    cmd_pull ;;
     status)  cmd_status ;;
     sync)    cmd_sync ;;
+    deps)    shift; cmd_deps "$@" ;;
     running) cmd_running ;;
-    *) echo "usage: $0 clone|pull|status|sync|running" >&2; exit 2 ;;
+    *) echo "usage: $0 clone|pull|status|sync|deps [repo]...|running" >&2; exit 2 ;;
 esac

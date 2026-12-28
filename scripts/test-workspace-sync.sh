@@ -236,8 +236,17 @@ new_fixture
 upstream_commit "$a" package-lock.json
 upstream_commit "$b" apps/web/package-lock.json
 run_sync
-expect_has "lockfile: root of the repo" "$out" "npm ci  a (package-lock.json changed)"
-expect_has "lockfile: nested" "$out" "npm ci  b (package-lock.json changed)"
+expect_has "lockfile: root of the repo" "$out" "npm ci  a (old packages, run scripts/workspace.sh deps)"
+expect_has "lockfile: nested" "$out" "npm ci  b (a folder's package-lock.json changed, run npm ci there)"
+run_sync
+expect_has "lockfile: said again until installed" "$out" "npm ci  a (old packages"
+expect_lacks "lockfile: nested only once" "$out" "npm ci  b"
+printf 'node_modules/\n' >>"$a/.git/info/exclude"
+mkdir "$a/node_modules"
+echo '{}' >"$a/node_modules/.package-lock.json"
+touch -t 202001010000 "$a/package-lock.json"
+run_sync
+expect_lacks "lockfile: installed says nothing" "$out" "npm ci"
 
 new_fixture
 upstream_commit "$a" other.txt

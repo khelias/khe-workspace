@@ -257,8 +257,9 @@ by `curl`. That is why a session never commits or pushes on docker-vm.
   sync`). The root is never fast-forwarded, since its hooks run outside the
   sandbox: `behind` asks for a pull after reading what changed. It prints
   only what needs a look: `missing`, `branch`, `dirty`, `ahead` and `failed`
-  name a repo it did not update, `npm ci` one it updated whose lock file
-  changed. A `#<n>:` line is a running work card and the repos it changes; one
+  name a repo it did not update, `npm ci` one whose packages are older than
+  its lock file, until `scripts/workspace.sh deps` has run (a lock file in a
+  folder of the repo is named once, for an `npm ci` there). A `#<n>:` line is a running work card and the repos it changes; one
   ending in `quiet <h>h` has seen no change on the card and no commit in its
   repos for six hours, and may be a session that ended. `work cards not read`
   means that GitHub did not answer, not that nothing runs.
