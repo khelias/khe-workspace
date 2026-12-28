@@ -10,12 +10,12 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
 - **Plan** a non-trivial change in plan mode with the `plan-file` skill,
   reviewed by `plan-reviewer` (the gate wants one for a large commit);
   **execute** its `/goal` line, **checked against the plan** by `plan-checker`.
-- **Review** every code change (not docs-only) before committing: `/simplify`,
-  then the `code-reviewer` agent at medium (`high` if risky or public), never
-  the session that wrote it; add `/security-review` via `security-reviewer`,
-  whose report does not end the turn, for an internet-facing surface (adventure
-  proxy, nginx, Cloudflare or tunnel config, GitHub Actions workflows) or the
-  commit gate. Verify, fix and name dropped findings.
+- **Review** every code change (docs aside) before committing: `/simplify` if
+  over 200 code lines, always the `code-reviewer` agent at medium (`high` if
+  risky or public), never the session that wrote it; `/security-review` via
+  `security-reviewer`, whose report does not end the turn, for an
+  internet-facing surface (adventure proxy, nginx, Cloudflare or tunnel config,
+  GitHub workflows) or the commit gate. Verify, fix and name dropped findings.
 - **See it working** (UI: in the browser pane); **close out** with
   `retro`; `agent-metrics` weekly; `docs-standard` for READMEs and docs.
 - **Ask with the question card** (recommended first) a bounded choice that
