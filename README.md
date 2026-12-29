@@ -34,6 +34,10 @@ The layout follows the common 2026 multi-repo pattern for coding agents, see
 [Repo-of-Repos](https://raffertyuy.com/raztype/repo-of-repos-pattern/) and
 [Structuring Claude Code for multi-repo workspaces](https://karun.me/blog/2026/03/26/structuring-claude-code-for-multi-repo-workspaces/).
 
+The night agent (`.github/workflows/night.yml`) opens pull requests for the
+cards labelled for it while nobody is at the keyboard; what it may do and how a
+card is given to it is in [docs/night-agent.md](docs/night-agent.md).
+
 ## Run it
 
 The hooks need bash, `git`, `jq`, `python3`, `gitleaks`, `gh` and `node` on

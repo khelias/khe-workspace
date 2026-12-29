@@ -27,10 +27,10 @@ chain in run order, cleanup included, split only for a check
 - On docker-vm the agent runs `docker-vm-agent <verb>` (`help` lists them),
   never ssh as `khe`; root work there is git and a deploy, or a handover `ssh -t
   khe@docker-vm "..."` (khe-homelab `AGENTS.md` "Access and operations").
-- Kept with the operator in every session: fetching or setting secrets, `gh api`
-  writes, a repo's deletion or visibility, a workflow diff that widens
-  permissions, secrets or runner access (others go after a security review),
-  approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
+- Always the operator's: fetching or setting secrets, `gh api` writes, a repo's
+  deletion or visibility, a diff of `.github/workflows/night*` or one widening a
+  workflow's permissions, secrets or runner access (others go after a security
+  review), approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
 - All harnesses share each repo's tree: `git status` before the first edit; on
   others' changes use a `repos/<name>` worktree, its dependencies installed.
 - Commit freely; right before a push `git fetch`, check it is not behind;

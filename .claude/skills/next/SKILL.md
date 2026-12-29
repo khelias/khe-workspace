@@ -34,6 +34,7 @@ for r in $(awk '/^[[:space:]]*- name:/{print $3}' repos/repos.yaml); do
   git -C repos/$r branch -r --no-merged origin/main --format="$r unmerged: %(refname:short) %(committerdate:short)" | grep -vE '/(site|gh-pages|renovate|deploy)'
   gh workflow list --all --repo khelias/$r --json name,state --jq ".[]|select(.state!=\"active\")|\"$r workflow: \(.name) \(.state)\""
 done
+gh run list --repo khelias/khe-workspace --workflow night.yml --limit 1 --json conclusion,url,createdAt --jq '.[]|"night agent: \(.conclusion) \(.createdAt[:10]) \(.url)"'
 scripts/workspace.sh status
 python3 scripts/cards.py list
 python3 scripts/cards.py check
@@ -198,6 +199,9 @@ missing cards (the operator, 2026-12-27), and nothing else:
 Answer with at most five lines, a dated one first, then the one that holds up the most
 other work (**Ootab teist tööd** names the blockers):
 
+- what the night agent left (a card whose Seis says "Öine PR" or "Öine agent"
+  with last night's date on it in GitHub) comes right after a dated one, all of it in one
+  line, with a night run that did not end in success;
 - each line: what the operator has to do in their own words, about how
   long it takes, what stands behind it, and the card's link; "kaardita"
   at its end, with the session's link, when it got no card;
