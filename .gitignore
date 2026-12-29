@@ -27,5 +27,8 @@ Thumbs.db
 # Local hook state (StopFailure log)
 .claude/state/
 
+# "peata tehas" on agent-vm
+/.factory/
+
 # Python bytecode
 __pycache__/

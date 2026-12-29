@@ -29,7 +29,7 @@ A card has one form: the next thing to do, then Miks, Sinu sammud, Agendi
 sammud, Valmis kui and Seis, a part with nothing to say left out, and what only
 an agent needs folded under Agendile. `tick` counts the steps from the top.
 All but the fold is plain Estonian, since the operator reads it on the phone. Agent and operator share an account, so progress goes in the body and a
-comment is always the operator's word. Only the operator adds NIGHT.
+comment is always the operator's word.
 
 Needs gh signed in; on the Mac run it outside the sandbox. Exit 0 done,
 1 refused, 3 GitHub not reached, 4 gh missing or not signed in, 5 other error.
@@ -59,10 +59,9 @@ PAUSED, QUEUED, RUNNING, REVIEW, DONE, DROPPED = "Backlog", "Todo", "In progress
 # The labels that held the state until 2026-12-28. A machine with the old tool
 # still writes them, and then they are the newer word. Goes with #209.
 OLD_STATES = {"töös": RUNNING, "vaata üle": REVIEW, "pausil": PAUSED}
-AGENT, NIGHT = "agent saab ise", "öösel"
+AGENT = "agent saab ise"
 LABELS = {
     AGENT: ("1D76DB", "Agent võib üksi lõpuni teha"),
-    NIGHT: ("5319E7", "Öine agent võib võtta; selle paned ainult sina"),
 }
 REPO_COLOUR = "EDEDED"
 
@@ -341,9 +340,8 @@ def patch(c, payload):
 
 
 def change(c, state=QUEUED, yours=False, body=None, add_repos=(), more=None):
-    """The card's new state, written in one call. NIGHT goes, since the
-    operator gave it to the card as it was."""
-    labels = [name for name in c.labels if name not in OLD_STATES and name != NIGHT]
+    """The card's new state, written in one call."""
+    labels = [name for name in c.labels if name not in OLD_STATES]
     labels += [f"repo:{r}" for r in add_repos if f"repo:{r}" not in labels]
     payload = {"status": state, "labels": labels, "assignees": [OPERATOR] if yours else [], **(more or {})}
     if body is not None:

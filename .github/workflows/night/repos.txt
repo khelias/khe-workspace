@@ -1,5 +1,0 @@
-# The repos the night agent may work in, and the check commands its build job can
-# run there (khe-workspace docs/night-agent.md). A repo is added by the operator's
-# push, after the khe-night App is installed on it and its main has required checks.
-# <repo> <command>; <command>; ...
-khe-stories npm run lint; npm run typecheck; npm test; python3 -m unittest discover -s reader -q; npm run build

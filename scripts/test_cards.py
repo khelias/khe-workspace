@@ -304,14 +304,6 @@ class Writing(Case):
         self.refused("in one line", "yours", 2, "")
         self.refused("has 0 steps", "tick", 2, 1)
 
-    def test_no_verb_gives_or_keeps_the_night_label(self):
-        self.hub.add(1, labels=[cards.NIGHT])
-        self.fine("start", 1, "laptop", "khe-study")
-        self.assertNotIn(cards.NIGHT, self.card(1).labels)
-        for name, value in vars(cards).items():
-            if name.startswith("cmd_") and name != "cmd_labels":
-                self.assertNotIn("NIGHT", value.__code__.co_names, name)
-
     def between(self, does):
         """Run `does` once, right after the first read of a card."""
         real, left = cards.card, [does]
@@ -328,12 +320,12 @@ class Writing(Case):
         self.hub.add(1, "x\n\n- [ ] a\n")
         with self.between(lambda: self.hub.issues[1].update(body="Operaatori sõna\n\n- [ ] a\n")):
             self.refused("changed a moment ago", "tick", 1, 1)
-        with self.between(lambda: self.hub.issues[1]["labels"]["nodes"].append({"name": cards.NIGHT})):
+        with self.between(lambda: self.hub.issues[1]["labels"]["nodes"].append({"name": "märgitud"})):
             self.refused("changed a moment ago", "review", 1, "Vaata")
         with self.between(lambda: self.hub.issues[1].update(status={"name": cards.PAUSED})):
             self.refused("changed a moment ago", "note", 1, "Vaata")
         self.assertIn("Operaatori sõna", self.card(1).body)
-        self.assertIn(cards.NIGHT, self.card(1).labels)
+        self.assertIn("märgitud", self.card(1).labels)
 
     def test_blocked_by(self):
         self.fine("new", "Enne", "--first", "x", *WHY)

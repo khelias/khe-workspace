@@ -28,9 +28,9 @@ chain in run order, cleanup included, split only for a check
   never ssh as `khe`; root work there is git and a deploy, or a handover `ssh -t
   khe@docker-vm "..."` (khe-homelab `AGENTS.md` "Access and operations").
 - Always the operator's: fetching or setting secrets, `gh api` writes, a repo's
-  deletion or visibility, a diff of `.github/workflows/night*` or one widening a
-  workflow's permissions, secrets or runner access (others go after a security
-  review), approving a fork PR's run on a homelab-runner repo (ADR-023 point 5).
+  deletion or visibility, a workflow diff widening permissions, secrets or
+  runner access (others go after a security review), approving a fork PR's run
+  on a homelab-runner repo (ADR-023 point 5).
 - All harnesses share each repo's tree: `git status` before the first edit; on
   others' changes use a `repos/<name>` worktree, its dependencies installed.
 - Commit freely; right before a push `git fetch`, check it is not behind;
@@ -54,7 +54,7 @@ chain in run order, cleanup included, split only for a check
   of code work `list`, `new` if it has none, `start`; then `tick`, `done`. Its
   `#<n>` opens the session's title. Before stopping, the operator's step goes on
   it (`yours`, `review`), as does a service or job switched off/on (`note`). The
-  label `öösel` is the operator's alone to add.
+  label `agent saab ise` stays true: an agent alone can finish it.
 - Before writing, ask only what changes the result and no code, doc, transcript
   or default answers; take a clearly better, easily undone option and report it.
   Always ask about money, prints, deletions, looks, wording and Boundaries.
@@ -135,11 +135,11 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 - READMEs and docs follow `docs-standard`: root files, the rest in `docs/` in
   kebab-case, no Mermaid; a UI change that makes a README's picture wrong
   replaces it in its commit. Edit existing docs; none new unasked.
-- An automated writer (a bot that merges, a scheduled job, an automation that
-  acts) joins khe-meta `AMBITIONS.md`'s register in its change
+- An automated writer (a bot, a job) joins khe-meta `AMBITIONS.md`'s register
   ([estate ADR-007](https://github.com/khelias/khe-architecture/blob/main/decisions/007-automated-writers.md));
-  jobs that run without the operator are GitHub-hosted Actions, never agent-vm;
-  this root's Renovate automerge is undone by reverting its commit.
+  jobs without the operator are GitHub-hosted Actions, but the factory is on
+  agent-vm (ADR-059; "peata tehas" there: `touch ~/khe/.factory/off`, "käivita":
+  `rm` it); this root's Renovate automerge is undone by reverting its commit.
 - Every web app runs `khe-design-lint` against a baseline that only shrinks
   ([estate ADR-035](https://github.com/khelias/khe-architecture/blob/main/decisions/035-family-shell-and-design-check-with-its-exceptions.md),
   khe-ui `AGENTS.md`). Verification artifacts go to the session scratchpad.

@@ -34,9 +34,9 @@ The layout follows the common 2026 multi-repo pattern for coding agents, see
 [Repo-of-Repos](https://raffertyuy.com/raztype/repo-of-repos-pattern/) and
 [Structuring Claude Code for multi-repo workspaces](https://karun.me/blog/2026/03/26/structuring-claude-code-for-multi-repo-workspaces/).
 
-The night agent (`.github/workflows/night.yml`) opens pull requests for the
-cards labelled for it while nobody is at the keyboard; what it may do and how a
-card is given to it is in [docs/night-agent.md](docs/night-agent.md).
+Every night the factory, a session on a VM of our own that starts by itself, finishes one
+ready work card with these same rules, gate and review agents
+([ADR-059](https://github.com/khelias/khe-architecture/blob/main/decisions/059-the-factory-finishes-ready-cards-on-agent-vm.md)).
 
 ## Run it
 

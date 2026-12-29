@@ -3,18 +3,5 @@
   "extends": [
     "github>khelias/khe-workspace//renovate-presets/base.json",
     "github>khelias/khe-workspace//renovate-presets/guards.json"
-  ],
-  "packageRules": [
-    {
-      "description": "These run in night.yml beside the night agent's keys, and no pull request's CI exercises it: moved by hand.",
-      "matchPackageNames": [
-        "actions/create-github-app-token",
-        "actions/download-artifact",
-        "actions/upload-artifact",
-        "actions/setup-node",
-        "actions/setup-python"
-      ],
-      "automerge": false
-    }
   ]
 }
