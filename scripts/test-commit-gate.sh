@@ -38,7 +38,7 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
     echo "repos:"
     echo "  - name: khe-meta"
     echo "    private: true"
-    for i in $(seq 1 90); do
+    for i in $(seq 1 110); do
         echo "  - name: r$i"
         echo "    url: https://example.invalid/r$i.git"
         echo "    private: true"
@@ -433,6 +433,18 @@ est 0 "a Jinja comment passes" a.jinja '{# Mängi veel #}'
 est 2 "text after a # in a string is blocked" a.py 'y = "Kaart #3: mängi edasi"'
 est 2 "a heading in YAML block text is blocked" a.yaml $'content: |\n  ## Täna majas on soe'
 est 2 "a /* in a string hides nothing after it" a.ts $'y = "Up /* to"\nz = "Mängi veel"'
+est 2 "a <!-- in a string hides nothing after it" a.ts $'const o = s.indexOf("<!--")\nx = "Mängi veel"'
+est 2 "a self-closing element's lang ends with it" a.astro $'<Code lang="en" code={x} />\n<p>Järgmine rada</p>'
+est 0 "in either language" a.astro $'<Head lang="et" />\n<p>Code on GitHub</p>'
+est 2 "a self-closing one inside an English one too" a.html $'<div lang="en">\n<div class="x" />\n</div>\n<p>Järgmine rada</p>'
+est 2 "a {# in CSS is no comment" a.html $'<style>@media print{#map{top:0}}</style>\n<p>Mängi veel</p>'
+est 0 "en: beside et: in a list item passes" a.yaml $'- et: >-\n    Kood\n  en: Links of the page'
+est 0 "a comment after a step's block text passes" a.yaml $'- run: |\n    ls\n  name: x # Mängi veel'
+est 0 "a hash and German pass" a.yaml $'checksum: 12aabcf0daab11 aa12bb34\nx: { de: "Öffnen Sie das" }'
+est 2 "words around an inline tag are blocked" a.html '<p>Mängi <b>veel</b></p>'
+est 2 "a name with an apostrophe is blocked" a.py $'x = "Lallipall\'i mäng"'
+est 2 "text before a script on its line is blocked" a.html '<p>Mängi veel</p><script>'
+est 2 "text beside <html lang=et> is blocked" a.html '<html lang="et"><body><p>Lehe lingid</p></body></html>'
 est 2 "text on its own line in JSX is blocked" a.tsx $'<p>\n  Järgmine rada\n</p>'
 est 2 "text escaped in JSON is blocked" a.json '{"a": "M\u00e4ngi veel"}'
 est 0 "one word passes" a.ts "x = 'Mängi'"

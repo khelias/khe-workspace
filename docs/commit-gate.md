@@ -170,8 +170,9 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    is published (khe-bunny-tales `stories/` and `kids/`, khe-makett `makett/`).
    A story moved into one of those folders counts as new. Not seen: a single
    word, a short text without any of those signs, a script or stylesheet line
-   over 5,000 characters (a bundle), and what follows the first 20,000
-   characters of any other line.
+   over 5,000 characters (a bundle), what follows the first 20,000 characters
+   of any other line, and without those signs also the later lines of a plain
+   YAML value or template string and a `#` line inside a Python string.
    It is checked after the plan and before the personal-data scan.
    `KHE_ESTONIAN_SKIP="<reason>" git commit ...` skips only this rule and is
    shown to the operator like the PR skip. Each stop and skip is a line in

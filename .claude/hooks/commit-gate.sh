@@ -900,7 +900,7 @@ gate() {
     # Docs, private repos and plan_gate: false ones count too, since that is
     # where the stories and the printed rules are.
     estonian_hint="to skip deliberately, prefix the commit with KHE_ESTONIAN_SKIP=\"<reason>\" and tell the operator why"
-    whole=(-U999999 --no-renames --no-color --no-ext-diff --no-textconv)
+    whole=(-U999999 --no-renames --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff --no-textconv)
     {
         echo "# staged" && g diff --cached "${whole[@]}" "$base" &&
             echo "# unstaged" && g diff "${whole[@]}" &&

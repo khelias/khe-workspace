@@ -54,26 +54,33 @@ function kind_of(p,    e) {
 }
 
 # õ, ä, ö, ü as \001, also as JSON and HTML write them; a placeholder as a word.
-function plain(s) {
+function plain(s,    at) {
     gsub(/õ|ä|ö|ü|Õ|Ä|Ö|Ü/, "\001", s)
     gsub(/\\u00([fF]5|[eE]4|[fF]6|[fF][cC]|[dD]5|[cC]4|[dD]6|[dD][cC])/, "\001", s)
     gsub(/&([oO]tilde|[aA]uml|[oO]uml|[uU]uml);/, "\001", s)
     gsub(/š|ž|Š|Ž/, "z", s)
-    gsub(/#[0-9A-Fa-f]+/, " ", s) # a colour
+    gsub(/#[0-9A-Fa-f]+|[A-Za-z0-9]*[0-9][A-Za-z]+[0-9][A-Za-z0-9]*/, " ", s) # a colour, a hash
+    # An apostrophe inside a name ends no string: Lallipall'i.
+    while (match(s, /[A-Za-z\001][A-Za-z\001]'[a-z]+[ .,!?:]/)) {
+        at = RSTART + 2
+        if (open_quote(substr(s, 1, at - 1)) == "'") break
+        s = substr(s, 1, at - 1) "-" substr(s, at + 1)
+    }
+    gsub(/<\/?(b|i|em|strong|code|small|sup|sub|br)( [^<>]*)?\/?>/, " ", s)
     gsub(/\\[nrt]|&nbsp;| /, " ", s)
     gsub(/\$\{[^{}]*\}|\{\{[^{}]*\}\}|\{%[^{}]*%\}|\{[A-Za-z_][A-Za-z0-9_.]*\}/, " Xx ", s)
     return s
 }
 
-# Whether a string is open at the end of s.
-function quoted(s,    q, c) {
+# The quote of the string open at the end of s, or nothing.
+function open_quote(s,    q, c) {
     gsub(/[a-z]'(s|t|re|ll|ve)[^A-Za-z]/, " ", s)
     q = ""
     while (match(s, /\\.|["'`]/)) {
         c = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
         if (length(c) == 1) q = q == "" ? c : (q == c ? "" : q)
     }
-    return q != ""
+    return q
 }
 
 # The line without its comments. in_c holds the end of a comment left open. A
@@ -91,21 +98,23 @@ function uncommented(s,    at, from, end, i) {
         if (block >= 0) return s # a # in YAML block text is text
         while (match(substr(s, from), /(^|[ \t])#/)) {
             at = from + RSTART + RLENGTH - 2
-            if (!quoted(substr(s, 1, at - 1))) return substr(s, 1, at - 1)
+            if (open_quote(substr(s, 1, at - 1)) == "") return substr(s, 1, at - 1)
             from = at + 1
         }
         return s
     }
-    while (match(s, /<!--|\{#/)) {
-        at = RSTART; end = substr(s, at, 1) == "<" ? "-->" : "#}"
-        if (end == "#}" && kind != "html") break
+    while (match(substr(s, from), opens)) {
+        at = from + RSTART - 1; end = substr(s, at, 1) == "<" ? "-->" : "#}"
+        if (kind != "html" && open_quote(substr(s, 1, at - 1)) != "") { from = at + 4; continue }
         i = index(substr(s, at), end)
         if (!i) { in_c = end; return substr(s, 1, at - 1) }
         s = substr(s, 1, at - 1) substr(s, at + i - 1 + length(end))
+        from = at
     }
+    from = 1
     while (match(substr(s, from), /(^|[ \t{}(,;])\/[*\/]/)) {
         at = from + RSTART + RLENGTH - 3
-        if (quoted(substr(s, 1, at - 1))) { from = at + 2; continue }
+        if (open_quote(substr(s, 1, at - 1)) != "") { from = at + 2; continue }
         if (substr(s, at + 1, 1) == "/") return substr(s, 1, at - 1)
         i = index(substr(s, at + 2), "*/")
         if (!i) { in_c = "*/"; return substr(s, 1, at - 1) }
@@ -157,7 +166,7 @@ function by_place(s, how,    p, n, i, v) {
         }
         if (s ~ /^[ \t]*[A-Za-z@:-]+=["'{]/) return 0
         # What another language's element holds is not Estonian.
-        gsub(/<[^<>]*[ \t]lang="([a-df-z]|e[a-su-z])[^<>]*>[^<]*/, "", s)
+        gsub(/<[^<>]*[ \t]lang="(en|ru|fi|de|sv|lv|lt|fr|es|pl|no|nb|da)[-"][^<>]*>[^<]*/, "", s)
         gsub(/<[^<>]*>/, "\"", s); sub(/<[^<]*$/, "", s); sub(/^[^<"]*>/, "", s)
         n = split(s, p, "\"")
         for (i = 1; i <= n; i++) if (p[i] !~ /[{}=;]/ && words(p[i]) > 1) return 1
@@ -177,7 +186,7 @@ function by_place(s, how,    p, n, i, v) {
 # A key's scope ends where the indentation does, an element's at its own end.
 function push(ind, l, tag, open) {
     depth++; at_ind[depth] = ind; lang[depth] = l; name[depth] = tag; left[depth] = open
-    dash[depth] = s_dash
+    dash[depth] = s_dash && key == ind
 }
 function ended(ind) {
     if (name[depth] != "") return 0
@@ -186,7 +195,11 @@ function ended(ind) {
     return at_ind[depth] >= ind
 }
 # How many more of the element s opens than it closes.
-function opened(s, tag,    o, c) { o = gsub("<" tag "[ \t>]", "&", s); c = gsub("</" tag ">", "&", s); return o - c }
+function opened(s, tag,    o, c) {
+    gsub("<" tag "([ \t][^<>]*)?/>", "", s)
+    o = gsub("<" tag "([ \t>]|$)", "&", s); c = gsub("</" tag ">", "&", s)
+    return o - c
+}
 # The element that carries the lang attribute, or nothing.
 function lang_tag(s) {
     if (!match(s, /<[A-Za-z][A-Za-z0-9]*([ \t][^<>]*)?[ \t]lang=/)) return ""
@@ -208,6 +221,8 @@ function estonian(raw,    s, ind, how, here, rest, hit, l) {
     s = plain(substr(raw, 1, 20000))
     if (s !~ /[^ \t]/) return 0
     match(s, /^[ \t]*/); ind = RLENGTH
+    # In a list item a key stands after its dash.
+    if (kind == "yaml" && match(s, /^[ \t]*- +[A-Za-z0-9_"'-]+:/)) { match(s, /^[ \t]*- +/); key = RLENGTH } else key = ind
     if (ind <= block) block = -1
     s = uncommented(s)
     if (s !~ /[^ \t]/) return 0
@@ -217,29 +232,34 @@ function estonian(raw,    s, ind, how, here, rest, hit, l) {
     how = kind == "jsx" ? "code" : kind
     if (script) how = "code"
     here = depth ? lang[depth] : (script ? "" : base)
-    if (kind == "html" && s ~ /<(script|style)[ >]/ && s !~ /<\/(script|style)>/) { script = 1; return 0 }
+    if (kind == "html" && s ~ /<(script|style)[ >]/ && s !~ /<\/(script|style)>/) {
+        script = 1; sub(/<(script|style)[ >].*$/, "", s)
+        return (here == "et" && by_place(s, "html")) || by_words(s, here)
+    }
 
     if (match(s, /(^|[^A-Za-z0-9_.$:\/-])["']?(et|et-EE|et_EE)["']?[ \t]*[:=]([ \t]|$)/)) {
         rest = substr(s, RSTART + RLENGTH)
         l = rest; gsub(/[ \t]+$/, "", l)
-        if (l ~ /^[|>][-+0-9]*$/ || l == "" || l ~ /[\[{(`]$/) push(ind, "et", "", 0)
+        if (l ~ /^[|>][-+0-9]*$/ || l == "" || l ~ /[\[{(`]$/) push(key, "et", "", 0)
         if (match(rest, /[ ,{]["']?(en|ru|fi|de)["']?[ \t]*:/)) rest = substr(rest, 1, RSTART)
         if (how == "yaml" ? words(rest) > 1 : by_place(rest, "code")) hit = 1
     } else if (match(s, /(^|[^A-Za-z0-9_.$:\/-])["']?(en|ru|fi|de)["']?[ \t]*[:=][ \t]*([|>][-+0-9]*|[\[{(`])?[ \t]*$/)) {
-        push(ind, "en", "", 0)
+        push(key, "en", "", 0)
     } else if (match(s, /(^|[^a-z])lang=\{?["']et(-EE)?["']/)) {
         # In code <html lang="et"> is a string it writes, not its own language.
-        if (s ~ /<html[ >]/) { if (kind == "html") base = "et" }
+        if (s ~ /<html[ >]/) { if (kind == "html") { base = "et"; hit = by_place(s, "html") } }
         else {
             push_lang(s, ind, "et")
             if (by_place(s, "html")) hit = 1
         }
-    } else if (s ~ /^[ \t]*<[^<>]*[ \t]lang="([a-df-z]|e[a-su-z])/ && (s ~ /<html[ >]/ || lang_tag(s) == "" || opened(s, lang_tag(s)) > 0)) {
+    } else if (s ~ /^[ \t]*<[^<>]*[ \t]lang="(en|ru|fi|de|sv|lv|lt|fr|es|pl|no|nb|da)[-"]/ && (s ~ /<html[ >]/ || opened(s, lang_tag(s)) > 0)) {
         if (s ~ /<html[ >]/) { if (kind == "html") base = "en" }
         else push_lang(s, ind, "en")
     } else if (here == "et" && by_place(s, kind == "jsx" ? (s ~ /<|^[^"'`]*$/ ? "html" : "code") : how)) hit = 1
     if (depth && name[depth] != "" && !fresh && (left[depth] += opened(s, name[depth])) <= 0) depth--
-    if (kind == "yaml" && block < 0 && s ~ /(:|-)[ \t]+[|>][-+0-9]*[ \t]*$/) block = ind
+    if (kind == "yaml" && block < 0 && s ~ /(:|-)[ \t]+[|>][-+0-9]*[ \t]*$/) block = key
+    # Another language's own value beside an et: one.
+    gsub(/(^|[ ,{])["']?(de|fi|ru|sv)["']?: *("[^"]*"|'[^']*')/, " ", s)
     return hit || by_words(s, here)
 }
 
@@ -254,7 +274,7 @@ function path(s) { s = substr(s, 5); sub(/\t$/, "", s); sub(/^"?[ab]\//, "", s);
     file = path($0)
     skip = file == "/dev/null" ? was_out : left_out(file)
     bundle = tolower(file) ~ /\.([cm]?js|css)$/; block = -1
-    kind = kind_of(file); depth = 0; script = 0; in_c = ""
+    kind = kind_of(file); opens = tolower(file) ~ /\.(jinja2?|j2|njk)$/ ? "<!--|[{]#" : "<!--"; depth = 0; script = 0; in_c = ""
     base = file ~ /(^|[\/._-])et(\.[A-Za-z0-9]+|\/.*)$/ ? "et" : file ~ /(^|[\/._-])en(\.[A-Za-z0-9]+|\/.*)$/ ? "en" : ""
     next
 }
