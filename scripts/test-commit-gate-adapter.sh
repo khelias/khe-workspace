@@ -14,6 +14,7 @@ trap 'rm -r -f -- "$tmp"' EXIT
 ws="$tmp/ws"
 mkdir -p "$ws/.agents/hooks" "$ws/.claude/hooks" "$ws/repos"
 cp "$root/.agents/hooks/commit-gate-adapter.sh" "$ws/.agents/hooks/commit-gate-adapter.sh"
+cp "$root/.agents/hooks/run-hook.mjs" "$ws/.agents/hooks/run-hook.mjs"
 cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
 cp "${hook%/*}/hook-bypass.awk" "$ws/.claude/hooks/hook-bypass.awk"
 cp "${hook%/*}/pii-rules.toml" "$ws/.claude/hooks/pii-rules.toml"
@@ -369,5 +370,19 @@ gate_raw "numeric command blocks" 2 '{"tool_input":{"command":1},"cwd":"/"}' "" 
 gate_raw "non-object tool_input blocks" 2 '{"tool_input":"x","cwd":"/"}' "" "no readable command"
 mkdir -p "$tmp/nojq"
 gate_raw "missing jq blocks" 2 '{"tool_input":{"command":"ls"},"cwd":"/"}' "$tmp/nojq" "jq is required"
+
+# 10. Cross-platform Node launcher (.agents/hooks/run-hook.mjs)
+runner="$ws/.agents/hooks/run-hook.mjs"
+run_node() {
+    local out
+    out="$(printf '%s' "$4" | node "$runner" --fail-closed "$3")"
+    report "$1" "$(jq -r '.decision // empty' <<<"$out" 2>/dev/null)" "$2" "$out" "${5:-}"
+}
+run_node "run-hook allows safe command" allow commit-gate-adapter.sh \
+    "$(jq -n --arg cwd "$ws/repos/priv-repo" --arg r "$ws" '{toolCall:{name:"run_command",args:{CommandLine:"git status"}},cwd:$cwd,workspacePaths:[$r]}')"
+run_node "run-hook denies git add -A" deny commit-gate-adapter.sh \
+    "$(jq -n --arg cwd "$ws/repos/priv-repo" --arg r "$ws" '{toolCall:{name:"run_command",args:{CommandLine:"git add -A"}},cwd:$cwd,workspacePaths:[$r]}')" "git add -A"
+run_node "run-hook --fail-closed denies missing script" deny missing-hook.sh '{}' "not found"
+run_node "run-hook --fail-closed denies path traversal" deny '../hooks.json' '{}' "invalid hook"
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }

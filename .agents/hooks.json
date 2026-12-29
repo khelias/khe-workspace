@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "./hooks/session-start-adapter.sh",
+        "command": "node ./hooks/run-hook.mjs session-start-adapter.sh",
         "timeout": 20
       }
     ]
@@ -15,8 +15,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./hooks/commit-gate-adapter.sh",
+            "command": "node ./hooks/run-hook.mjs --fail-closed commit-gate-adapter.sh",
             "timeout": 600
+          }
+        ]
+      }
+    ]
+  },
+  "question-language": {
+    "PreToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/run-hook.mjs question-language-adapter.py",
+            "timeout": 5
           }
         ]
       }
