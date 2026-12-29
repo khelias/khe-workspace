@@ -20,8 +20,8 @@ alongside this file.
   in Antigravity fail open on timeout or launcher failure (`run-hook.mjs --fail-closed`
   turns adapter crashes and non-zero exits into `deny`, while a `node` crash or
   timeout still fails open); and the gate's `KHE_PR_SKIP`, `KHE_CARD_SKIP`,
-  `KHE_PLAN_SKIP` and `KHE_SIZE_SKIP` messages become a `force_ask`, so each skip
-  asks for your approval.
+  `KHE_PLAN_SKIP`, `KHE_ESTONIAN_SKIP` and `KHE_SIZE_SKIP` messages become a
+  `force_ask`, so each skip asks for your approval.
 - **Review subagents.** `.agents/agents/` holds four read-only review subagents
   matching `.claude/agents/`: `code-reviewer`, `plan-reviewer`, `plan-checker`
   and `security-reviewer` (which reads `repos/khe-meta/THREAT-MODEL.md` first).

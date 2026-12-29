@@ -18,6 +18,9 @@
 # With `cards: true` in repos/repos.yaml a code commit also needs a work card
 # (scripts/cards.py) that this session started and that is marked running for
 # the repo on this machine; KHE_CARD_SKIP="<reason>" skips only that rule.
+# A commit that may add Estonian text people read (estonian-lines.awk beside
+# this script finds it), in every repo, needs the eesti-keel skill used in the
+# session; KHE_ESTONIAN_SKIP="<reason>" skips only that rule.
 # A file over 10 MB is refused in every repo, since history keeps it for good;
 # KHE_SIZE_SKIP="<reason>" skips only that rule. Any call that skips git hooks
 # (--no-verify or -n on commit, --no-verify on push, a core.hooksPath
@@ -527,7 +530,7 @@ walk "$commit_re"
 # variable cannot trigger it. An empty value, which $scan reads with its
 # quotes dropped, does not skip. A skip covers every
 # repo the call commits in.
-review_skip= pr_skip= plan_skip= size_skip= card_skip=
+review_skip= pr_skip= plan_skip= size_skip= card_skip= estonian_skip=
 skip_re="(^|[;&|(])[[:space:]]*((KHE_[A-Z]+_SKIP=[^[:space:];&|]*[[:space:]]+)+)([^[:space:];&|]*/)?${git_core}commit([[:space:]]|;|\$)"
 skip_set() {
     [[ "$1" =~ (^|[[:space:]])$2=[^[:space:]] ]]
@@ -540,6 +543,7 @@ while [[ "$rest" =~ $skip_re ]]; do
     skip_set "$vars" KHE_PLAN_SKIP && plan_skip=1
     skip_set "$vars" KHE_SIZE_SKIP && size_skip=1
     skip_set "$vars" KHE_CARD_SKIP && card_skip=1
+    skip_set "$vars" KHE_ESTONIAN_SKIP && estonian_skip=1
     rest="${rest#*"$m"}"
 done
 # The reason is read from $cmd, where its quotes are intact, but only as a
@@ -548,9 +552,9 @@ reason_of() {
     local re="(^|[;&|(]|"$'\n'")[[:space:]]*(KHE_[A-Z]+_SKIP=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)[[:space:]]+)*$1=(\"[^\"]*\"|'[^']*'|[^[:space:];&|]+)"
     [[ "$cmd" =~ $re ]] && unquote "${BASH_REMATCH[4]}"
 }
-pr_skipped=() plan_skipped=() size_skipped=() card_skipped=() card_unread=() card_unplaced=()
+pr_skipped=() plan_skipped=() size_skipped=() card_skipped=() card_unread=() card_unplaced=() estonian_skipped=()
 transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
-review= plan= cards= cards_rc=
+review= plan= cards= cards_rc= estonian=
 # The main transcript and its subagents' files, when the main one exists.
 transcript_files=()
 if [[ -n "$transcript" && -f "$transcript" ]]; then
@@ -588,6 +592,26 @@ review_state() {
         or any(.tool_calls | arrays | .[] | objects;
             .name == "invoke_subagent" and
             (.args | objects | .TypeName | strings | decoded == "code-reviewer"))' null
+}
+
+# The eesti-keel skill: its Skill call in Claude Code, or a read of its file,
+# which is how Antigravity uses a skill and what is left where a session does
+# not list the root's skills.
+estonian_state() {
+    transcript_has 'any(((select(.type == "assistant") | .message | objects | .content | arrays | .[] | objects
+                         | select(.type == "tool_use") | select(.name == "Skill" or .name == "Read") | .input | objects
+                         | (.skill, .file_path)),
+                        (.tool_calls | arrays | .[] | objects | select(.name == "view_file") | .args | objects | .AbsolutePath))
+                       | strings | decoded;
+                   test("(^|:)eesti-keel$|(^|[\\\\/])eesti-keel[\\\\/]+SKILL[.]md$"))' null
+}
+
+# A stop or a skip of the Estonian rule is one line outside git, read later to
+# see whether the rule stops the right commits. It never blocks a commit.
+estonian_log() {
+    local d="${XDG_STATE_HOME:-$HOME/.local/state}/khe"
+    { mkdir -p "$d" && printf '%s\t%s\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$1" "$label" "$2" >> "$d/estonian-gate.log"; } 2>/dev/null
+    return 0
 }
 
 # A reviewed plan: a tool call naming plans/<name>.md, in a Claude Code
@@ -872,6 +896,44 @@ gate() {
         fi
     fi
 
+    # Estonian that people read is written with the eesti-keel skill in hand.
+    # Docs, private repos and plan_gate: false ones count too, since that is
+    # where the stories and the printed rules are.
+    estonian_hint="to skip deliberately, prefix the commit with KHE_ESTONIAN_SKIP=\"<reason>\" and tell the operator why"
+    whole=(-U999999 --no-renames --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff --no-textconv)
+    {
+        echo "# staged" && g diff --cached "${whole[@]}" "$base" &&
+            echo "# unstaged" && g diff "${whole[@]}" &&
+            while IFS= read -r -d '' f; do
+                [[ -f "$top/$f" && ! -L "$top/$f" ]] || continue
+                g diff --no-index "${whole[@]}" -- /dev/null "$f"
+                [[ $? -le 1 || -n "$estonian_skip" ]] ||
+                    fail "git could not read the untracked file $f in $label to look for Estonian text; $estonian_hint"
+            done < "$tmp/untracked.names"
+    } > "$tmp/whole.diff" || fail "git could not list the changes in $label"
+    LC_ALL=C awk -v repo="$name" -f "${BASH_SOURCE[0]%/*}/estonian-lines.awk" "$tmp/whole.diff" > "$tmp/estonian" 2>/dev/null ||
+        [[ -n "$estonian_skip" ]] || {
+        estonian_log stop "estonian-lines.awk failed"
+        fail "estonian-lines.awk beside the gate is missing or failing, so Estonian text in $label cannot be seen; $estonian_hint"
+    }
+    if [[ -s "$tmp/estonian" ]]; then
+        # Where, never what: the personal-data scan below has not run yet, and a
+        # private repo has none.
+        IFS=$'\t' read -r f n _ < "$tmp/estonian"
+        first="$(wc -l < "$tmp/estonian" | tr -d ' ') line(s) of Estonian text, the first at $f:$n"
+        if [[ -n "$estonian_skip" ]]; then
+            estonian_skipped+=("$label")
+            estonian_log "skip ($(reason_of KHE_ESTONIAN_SKIP))" "$first"
+        else
+            [[ -n "$estonian" ]] || estonian="$(estonian_state)"
+            [[ "$estonian" == yes ]] || estonian_log stop "$first"
+            [[ -n "$estonian" ]] ||
+                fail "$label commit may add $first, and the session transcript '${transcript:-none given}' could not be read to find the eesti-keel skill; $estonian_hint, naming the unreadable transcript"
+            [[ "$estonian" == yes ]] ||
+                fail "$label commit may add $first, and this session did not use the eesti-keel skill. Call it (or read .claude/skills/eesti-keel/SKILL.md where it is not listed), go through the new texts by it, then commit; files from another session in this tree need a worktree; $estonian_hint"
+        fi
+    fi
+
     # Only added lines are scanned, so removing personal data never blocks.
     if [[ -n "$scanned" ]]; then
         rules="$root/.claude/hooks/pii-rules.toml"
@@ -1002,7 +1064,7 @@ gate() {
 }
 
 for d in "${dirs[@]}"; do gate "$d"; done
-# A skipped PR, plan or size rule is shown to the operator, not only to Claude.
+# A skipped rule is shown to the operator, not only to Claude.
 msgs=()
 skipped() {
     local reason
@@ -1014,6 +1076,7 @@ skipped() {
 [[ ${#card_skipped[@]} -gt 0 ]] && skipped KHE_CARD_SKIP "without a work card in ${card_skipped[*]}"
 [[ ${#card_unread[@]} -gt 0 ]] && msgs+=("commit-gate: GitHub was not reached, so no work card was checked for ${card_unread[*]}.")
 [[ ${#card_unplaced[@]} -gt 0 ]] && msgs+=("commit-gate: this machine is not one the gate knows, so the work card of ${card_unplaced[*]} was matched only to the machine this session's start named.")
+[[ ${#estonian_skipped[@]} -gt 0 ]] && skipped KHE_ESTONIAN_SKIP "Estonian text without the eesti-keel skill in ${estonian_skipped[*]}"
 [[ ${#size_skipped[@]} -gt 0 ]] && skipped KHE_SIZE_SKIP "a file over 10 MB in ${size_skipped[*]}"
 if [[ ${#msgs[@]} -gt 0 ]]; then
     jq -n --arg m "$(printf '%s\n' "${msgs[@]}")" '{systemMessage: ($m | rtrimstr("\n"))}'
