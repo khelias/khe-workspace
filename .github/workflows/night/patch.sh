@@ -19,6 +19,14 @@ g checkout -q --detach FETCH_HEAD
 # By content: a file changed within the second and of the same length looks unchanged by date.
 rsync -a --checksum --delete --exclude=.git --exclude=/.sources --exclude=node_modules "$tree/" "$tmp/"
 g add -A
+# Claude's sandbox leaves these at the root, empty, when the repo has none; apply.sh would refuse
+# the whole change for them. By name, so that no empty file the task asked for goes missing.
+for f in .gitmodules .npmrc .yarnrc .yarnrc.yml bunfig.toml pnpm-lock.yaml yarn.lock; do
+  if [ -f "$tmp/$f" ] && [ ! -L "$tmp/$f" ] && [ ! -s "$tmp/$f" ] && ! g cat-file -e "HEAD:$f" 2>/dev/null; then
+    g rm -q --cached --ignore-unmatch -- "$f"
+    echo "left out the sandbox's empty $f"
+  fi
+done
 g diff --cached --binary --no-ext-diff --no-textconv > "$out/change.patch"
 for f in summary.md blocked.md; do
   if [ -f "$notes/$f" ] && [ ! -L "$notes/$f" ]; then cp "$notes/$f" "$out/$f"; fi

@@ -31,6 +31,12 @@ rule() { is "$1" "$(apply --dry-run)" "{\"result\":\"refused\",\"rule\":\"$2\"}"
 make 'echo two > README.md'
 is "a good patch" "$(apply --dry-run | jq -c '[.result, .draft, .line]')" '["pr",false,"Nupu nimi on selgem"]'
 holds "the server image line" "Server image" "$(cat "$T/err")"
+make 'echo two > README.md; touch .gitmodules .npmrc .yarnrc .yarnrc.yml bunfig.toml pnpm-lock.yaml yarn.lock .nojekyll'
+is "the sandbox's empty files stay out, another empty one goes in" "$(sed -n 's/^diff --git a\/.* b\///p' "$T/result/change.patch" | paste -sd, -)" ".nojekyll,README.md"
+is "a patch beside them" "$(apply --dry-run | jq -r .result)" pr
+make 'touch .npmrc yarn.lock'; rule "nothing but the sandbox's files" empty
+make 'mkdir -p src; touch src/.npmrc'; rule "an empty .npmrc deeper" path
+make 'touch .envrc'; rule "an empty settings file the sandbox does not leave" path
 make 'git mv README.md docs.md'; is "a plain rename" "$(apply --dry-run | jq -r .result)" pr
 
 make ':'; rule "an empty patch" empty
@@ -138,10 +144,21 @@ is "one PR and four refusals" "$(jq -c '[.card, .rule // .result]' "$T/posted" |
 is "the review of the review job counts" "$(jq -s '.[2].draft' "$T/posted")" true
 is "only its branch" "$(git -C "$stories" branch --list 'night/*' --format='%(refname:short)' | tr '\n' ' ')" "night/12345678901-1-1 night/12345678901-1-4 "
 
-jq -n '[{type: "assistant", message: {content: [{type: "tool_use", name: "Bash", id: "a", input: {command: "npm test"}}, {type: "tool_use", name: "Bash", id: "b", input: {command: "npm run lint"}}]}},
-  {type: "user", message: {content: [{type: "tool_result", tool_use_id: "a", is_error: true}, {type: "tool_result", tool_use_id: "b"}]}}]' > "$T/run.json"
-said="$("$NIGHT/checks.sh" "$T/run.json" khe-stories)"
-holds "a failed check" "npm test: failed" "$said"
-holds "a passed check" "npm run lint: passed" "$said"
-holds "a check that did not run" "npm run build: not run" "$said"
+# <command> <whether it failed>, in the order they ran
+jq -nR '[inputs | split("\t") | {id: (input_line_number | tostring), command: .[0], bad: (.[1] == "bad")}
+  | {type: "assistant", message: {content: [{type: "tool_use", name: "Bash", id, input: {command}}]}},
+    {type: "user", message: {content: [{type: "tool_result", tool_use_id: .id, is_error: .bad}]}}]' > "$T/run.json" <<'RUNS'
+npm run lint	bad
+npm run lint	ok
+npm test	ok
+npm test 2>&1 | tail -5	ok
+npm run typecheck | tee x	bad
+python3 -m unittest discover -s reader -q	bad
+npm run build:x	ok
+RUNS
+is "how each check ended" "$("$NIGHT/checks.sh" "$T/run.json" khe-stories)" "npm run lint: passed
+npm run typecheck: last seen in a longer command, which failed or was denied
+npm test: last seen in a longer command, which ended well
+python3 -m unittest discover -s reader -q: failed
+npm run build: not run"
 finish
