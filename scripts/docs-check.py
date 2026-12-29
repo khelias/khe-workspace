@@ -31,7 +31,7 @@ EXTRA_META = [
         "name": "khe-workspace",
         "url": "https://github.com/khelias/khe-workspace.git",
         "visibility": "public",
-        "description": "The KHE workspace root: agent rules, hooks and the list of repos cloned under repos/",
+        "description": "How I work with AI coding agents across many repos: shared rules, skills, hooks and commit checks",
         "homepage": "https://khe.ee/agents/",
         "topics": "ai-agents,claude-code,developer-tools,git-hooks,workspace",
     },

@@ -65,14 +65,14 @@ repos:
   - name: khe-study
     url: https://github.com/khelias/khe-study.git
     check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npm run -s test:e2e
-    description: "Educational web games for the Estonian curriculum: reading, maths, logic and memory"
+    description: "Lallipall, free learning games for children in Estonian and English: reading, maths, logic and memory"
     visibility: public
     homepage: https://lallipall.ee/
     topics: educational-games,learning,playwright,react,typescript,vitest
   - name: khe-ai-adventure
     url: https://github.com/khelias/khe-ai-adventure.git
     check: npm run -s lint && npx tsc -b && npm run -s test:unit
-    description: "Party game for three to six players with an AI judge, on a phone each or one phone passed round"
+    description: "Talk Your Way Out, a party game for three to six players where an AI judge decides whether your plan saves you"
     visibility: public
     homepage: https://games.khe.ee/adventure/
     topics: ai-game,claude,llm,react,typescript,vite
