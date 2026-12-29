@@ -42,6 +42,8 @@ filled with Estonian words. A spellchecker passes them: every word is right, the
 - **Both languages say the same.** A change to one is made in the other in the same commit.
 - **Copies.** Search all of the repo for the old wording: tests, translation tables keyed by the Estonian
   text (khe-home-assistant `scripts/dashboard_demo_en.py`), generated and published files.
+- **The meaning stays.** Read the new line against the old one and the English: a dropped `umbes` had turned an
+  estimate into a promise, a split sentence had moved a limit from one machine to both.
 - **One name per thing** on a site: `rg` how the other strings call it (`tähti`, not `tärne`).
 - **A blind read** of more than about ten new strings, or any for a public page: a new subagent gets only the Estonian
   strings and where each one stands, not the English, the diff or a suspicion, and says which sound translated.
