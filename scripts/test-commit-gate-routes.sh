@@ -21,7 +21,7 @@ printf '[user]\n\tname = Test\n\temail = test@example.com\n' > "$GIT_CONFIG_GLOB
 
 ws="$tmp/ws"
 mkdir -p "$ws/.claude/hooks" "$ws/repos"
-for f in hook-bypass.awk nvm-default.sh pii-rules.toml; do cp "$hook_dir/$f" "$ws/.claude/hooks/$f"; done
+for f in hook-bypass.awk estonian-lines.awk nvm-default.sh pii-rules.toml; do cp "$hook_dir/$f" "$ws/.claude/hooks/$f"; done
 cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
 gate="$ws/.claude/hooks/commit-gate.sh"
 

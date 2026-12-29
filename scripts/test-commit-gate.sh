@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Tests four rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
+# Tests five rules of the commit gate (.claude/hooks/commit-gate.sh): a commit
 # that may add more than 200 code lines needs a reviewed plan named in the
 # session, one that may add a file over 10 MB is refused, pii-paths.conf
-# excepts a personal-data rule in one folder of one repo, and a code commit
-# needs a work card this session started that runs on this machine. Fixture
+# excepts a personal-data rule in one folder of one repo, a code commit needs a
+# work card this session started that runs on this machine, and one that may add
+# Estonian text needs the eesti-keel skill used in the session. Fixture
 # repos in a temporary workspace, synthetic transcripts, a made-up gh and uname.
 #   /bin/bash scripts/test-commit-gate.sh [<path to commit-gate.sh>]
-# The hook's neighbours (hook-bypass.awk, nvm-default.sh, pii-rules.toml) are
+# The hook's neighbours (hook-bypass.awk, estonian-lines.awk and so on) are
 # copied from beside it, so a copy under test needs them there too.
 # Runs under macOS /bin/bash 3.2 and bash 5.
 set -uo pipefail
@@ -20,7 +21,7 @@ trap 'rm -r -f -- "$tmp"' EXIT
 ws="$tmp/ws"
 mkdir -p "$ws/.claude/hooks" "$ws/repos/khe-meta/plans"
 cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
-for f in hook-bypass.awk nvm-default.sh pii-rules.toml; do
+for f in hook-bypass.awk estonian-lines.awk nvm-default.sh pii-rules.toml; do
     cp "$hook_dir/$f" "$ws/.claude/hooks/$f"
 done
 gate="$ws/.claude/hooks/commit-gate.sh"
@@ -37,7 +38,7 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
     echo "repos:"
     echo "  - name: khe-meta"
     echo "    private: true"
-    for i in $(seq 1 30); do
+    for i in $(seq 1 90); do
         echo "  - name: r$i"
         echo "    url: https://example.invalid/r$i.git"
         echo "    private: true"
@@ -48,6 +49,15 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
     echo "    private: true"
     echo "    plan_gate: false"
     echo "    check: true"
+    echo "  - name: khe-bunny-tales"
+    echo "    url: https://example.invalid/khe-bunny-tales.git"
+    echo "    private: true"
+    echo "    plan_gate: false"
+    echo "    check: true"
+    echo "  - name: khe-makett"
+    echo "    url: https://example.invalid/khe-makett.git"
+    echo "    private: true"
+    echo "    check: true"
     for n in demo demo2; do
         echo "  - name: $n"
         echo "    url: https://example.invalid/$n.git"
@@ -55,6 +65,7 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
     done
 } > "$ws/repos/repos.yaml"
 
+export XDG_STATE_HOME="$tmp/state" # the Estonian rule's log
 next=0
 # Sets r to a fresh repo, with a 400-line code file committed in it.
 repo() {
@@ -368,6 +379,97 @@ check "a plan_gate: false repo needs no card" 0 "$r" "git commit -m x" "$reviewe
 cp "$tmp/yaml-off" "$yaml"
 repo; lines 5 > "$r/a.py"; echo "4 gh auth login" > "$tmp/gh-fails"
 check "without cards: true the rule is off" 0 "$r" "git commit -m x" "$reviewed"
+
+# The Estonian rule. est <want exit> <name> <file> <text> [<transcript>]: a
+# fresh repo whose commit adds the file with the text.
+skill_row='{"type":"assistant","message":{"content":[{"type":"tool_use","id":"e","name":"Skill","input":{"skill":"eesti-keel"}}]}}'
+with_skill="$(transcript with-skill "$review" "$skill_row")"
+est() {
+    repo
+    mkdir -p "$r/$(dirname "$3")"; printf '%s\n' "$4" > "$r/$3"; git -C "$r" add "$3"
+    check "$2" "$1" "$r" "git commit -m x" "${5:-$reviewed}" "$([[ "$1" -eq 0 ]] || echo "did not use the eesti-keel skill")"
+}
+est 2 "two words with õ, ä, ö or ü are blocked" a.ts "x = 'Mängi veel'"
+check "KHE_ESTONIAN_SKIP passes with its reason shown" 0 "$r" 'KHE_ESTONIAN_SKIP="a quote" git commit -m x' "$reviewed" 'KHE_ESTONIAN_SKIP (a quote): committing Estonian text'
+check "an empty KHE_ESTONIAN_SKIP does not skip" 2 "$r" 'KHE_ESTONIAN_SKIP="" git commit -m x' "$reviewed" "eesti-keel"
+check "an unreadable transcript is blocked with the skip hint" 2 "$r" 'KHE_REVIEW_SKIP="x" git commit -m x' "$tmp/none.jsonl" 'KHE_ESTONIAN_SKIP="<reason>"'
+log="$tmp/state/khe/estonian-gate.log"
+if [[ "$(cut -f2 "$log" 2>/dev/null | tr '\n' ,)" == "stop,skip (a quote),stop,stop," ]] &&
+    grep -q 'a.ts:1$' "$log" && ! grep -q veel "$log"; then
+    echo "ok   each stop and skip is a line in the log, without the text"
+else
+    echo "FAIL the log: $(cat "$log" 2>&1)"; fails=$((fails + 1))
+fi
+touch "$tmp/nodir"
+XDG_STATE_HOME="$tmp/nodir" check "a log it cannot write does not change the answer" 2 "$r" "git commit -m x" "$reviewed" "did not use the eesti-keel skill"
+est 0 "with the skill called it passes" a.ts "x = 'Mängi veel'" "$with_skill"
+est 0 "with the skill's file read it passes" a.ts "x = 'Mängi veel'" "$(transcript read-skill "$review" "$(read_row /w/.claude/skills/eesti-keel/SKILL.md)")"
+est 0 "Antigravity's read of it passes too" a.ts "x = 'Mängi veel'" "$(transcript anti-skill "$review" "$(anti_row view_file AbsolutePath 'C:\khe\.agents\skills\eesti-keel\SKILL.md')")"
+est 2 "the skill named only in text is blocked" a.ts "x = 'Mängi veel'" "$(transcript text-skill "$review" "$(text_row 'eesti-keel/SKILL.md')")"
+est 2 "a read of another file is blocked" a.ts "x = 'Mängi veel'" "$(transcript other-read "$review" "$(read_row /w/docs/eesti-keel/README.md)")"
+est 2 "two common words are blocked" a.py "x = 'see on siis hea'"
+est 0 "two that are English words too pass" a.py "x = 'see what is on'"
+est 2 "an et: key is blocked" a.ts "x = { et: 'Kood GitHubis', en: 'Code on GitHub' }"
+est 0 "an en: key passes" a.ts "x = { en: 'Code on GitHub' }"
+est 2 "a file named et is blocked" locales/et.ts "a: 'Lehe lingid',"
+est 0 "a file named en passes" locales/en.ts "a: 'Play with Krästupall',"
+est 2 "a page in Estonian is blocked" a.html $'<html lang="et">\n<body>\n<p>Lehe lingid</p>'
+est 0 "an English part of it passes" a.html $'<html lang="et">\n<body>\n<p lang="en">Code on GitHub</p>'
+est 2 "YAML block text under et: is blocked" a.yaml $'title:\n  et: >-\n    Kood\n    Lehe lingid\n  en: Code'
+est 0 "YAML text under en: passes" a.yaml $'title:\n  en: >-\n    Links of the page\n  de: x'
+est 2 "a text on its own line there is blocked" a.html $'<html lang="et">\n<p>\n  Lehe lingid\n</p>'
+est 0 "an English block of it at column 0 passes" a.html $'<html lang="et">\n  <pre lang="en">\nname: the page\nYou review a plan\n</pre>'
+est 2 "and the Estonian after that block is blocked" a.html $'<html lang="et">\n  <pre lang="en">\nYou review a plan\n</pre>\n<p>Lehe lingid</p>'
+est 0 "an English part inside a line passes" a.html $'<html lang="et">\n<p>Kood <span lang="en">Code on GitHub</span></p>'
+est 2 "a link to an English page is blocked" a.html $'<html lang="et">\n<a href="/x" hreflang="en">Lehe lingid</a>'
+est 2 "a list at its et: key's depth is blocked" a.yaml $'title:\n  et:\n  - Lehe lingid\n  en:\n  - x'
+est 0 "and the en: list after it passes" a.yaml $'title:\n  et:\n  - Kood\n  en:\n  - Page links'
+est 2 "Windows line ends are read" a.ts $'x = {\r\n  et: {\r\n    a: \'Lehe lingid\',\r'
+est 2 "see on is blocked" a.ts "x = 'See on liiga pikk'"
+est 0 "see on in English passes" a.ts "x = 'What you see on the map'"
+est 0 "colours, names in code and English double vowels pass" a.ts $'a = "1px solid #aaaaaa"\nconst extraArgs = parse(input)\nx = "SaaS pricing page"'
+est 0 "a comment in .gitignore passes" .gitignore '# Mängi veel'
+est 0 "a Jinja comment passes" a.jinja '{# Mängi veel #}'
+est 2 "text after a # in a string is blocked" a.py 'y = "Kaart #3: mängi edasi"'
+est 2 "a heading in YAML block text is blocked" a.yaml $'content: |\n  ## Täna majas on soe'
+est 2 "a /* in a string hides nothing after it" a.ts $'y = "Up /* to"\nz = "Mängi veel"'
+est 2 "text on its own line in JSX is blocked" a.tsx $'<p>\n  Järgmine rada\n</p>'
+est 2 "text escaped in JSON is blocked" a.json '{"a": "M\u00e4ngi veel"}'
+est 0 "one word passes" a.ts "x = 'Mängi'"
+est 0 "a comment passes" a.ts $'// Mängi veel\n/* Mängi\n   veel kord */\nx = 1 // Mängi veel'
+est 0 "a comment in Python passes" a.py $'# Mängi veel\nx = 1  # Mängi veel'
+est 0 "English about an Estonian name passes" a.ts "x = 'the page Süsteem and its links'"
+est 0 "slugs and paths pass" a.py "x = ['kabi-padja-all', 'tuulik/katse_uus.gcode']"
+est 0 "a test passes" tests/a.ts "x = 'Mängi veel'"
+est 0 "a test file passes" src/a.test.ts "x = 'Mängi veel'"
+est 0 "a lock file passes" Cargo.lock "x = 'Mängi veel'"
+est 0 "Markdown passes" docs/a.md "Mängi veel"
+repo khe-bunny-tales; mkdir -p "$r/stories"; echo "Mängi veel" > "$r/stories/a.md"
+check "a story's untracked Markdown is blocked" 2 "$r" "git add stories/a.md && git commit -m x" "$reviewed" "stories/a.md:1"
+rm -r "$r/stories"; mkdir "$r/kids"; echo "Mängi veel" > "$r/kids/a.md"
+check "so is one for the children" 2 "$r" "git add kids/a.md && git commit -m x" "$reviewed" "kids/a.md:1"
+rm -r "$r/kids"; mkdir "$r/drafts" "$r/stories"; printf 'told: no\nMängi veel\n' > "$r/drafts/a.md"; git -C "$r" add drafts
+check "a draft passes" 0 "$r" "git commit -m x" "$reviewed"
+git -C "$r" commit -q -m draft; git -C "$r" mv drafts/a.md stories/a.md
+check "a draft moved to the stories is blocked" 2 "$r" "git commit -m x" "$reviewed" "stories/a.md:2"
+git -C "$r" reset -q --hard; rm -r "$r/drafts"; git -C "$r" add drafts; echo "Mängi veel" > "$r/README.md"; git -C "$r" add README.md
+check "its README passes" 0 "$r" "git commit -m x" "$reviewed"
+repo khe-makett; mkdir "$r/makett"; echo "Mängi veel" > "$r/makett/a.md"; git -C "$r" add makett
+check "khe-makett's makett/ is blocked" 2 "$r" "git commit -m x" "$reviewed" "makett/a.md:1"
+repo; echo x > "$r/a.txt"; chmod 000 "$r/a.txt"
+check "an untracked file it cannot read is named with the way out" 2 "$r" "git commit -m x" "$reviewed" 'KHE_ESTONIAN_SKIP="<reason>"'
+check "and the skip passes it" 0 "$r" 'KHE_ESTONIAN_SKIP="x" git commit -m x' "$reviewed"
+chmod 600 "$r/a.txt"
+repo; printf 'a = 1\nx = "Mängi veel"\n' > "$r/a.py"; git -C "$r" add a.py; git -C "$r" commit -q -m y
+printf 'b = 2\n' >> "$r/a.py"
+check "Estonian that was there already passes" 0 "$r" "git commit -m x a.py" "$reviewed"
+mkdir "$r/src"; git -C "$r" checkout -q a.py; echo 'a = 1' > "$r/a.py"; echo '    x = "Mängi veel"' > "$r/src/b.py"; git -C "$r" add a.py src/b.py
+check "a line that only moved passes" 0 "$r" "git commit -m x" "$reviewed"
+repo; echo 'x = "Mängi veel"' > "$r/a.py"; git -C "$r" add a.py; echo 'x = 1' > "$r/a.py"
+check "a staged line taken out only on disk is blocked" 2 "$r" "git commit -m x" "$reviewed" "a.py:1"
+mv "$ws/.claude/hooks/estonian-lines.awk" "$tmp/lines.awk"
+check "without estonian-lines.awk it is blocked with the way out" 2 "$r" "git commit -m x" "$with_skill" 'KHE_ESTONIAN_SKIP="<reason>"'
+mv "$tmp/lines.awk" "$ws/.claude/hooks/estonian-lines.awk"
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
 echo "all passed"

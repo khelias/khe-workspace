@@ -3,7 +3,7 @@
 # end-to-end against .claude/hooks/commit-gate.sh in an isolated temporary
 # workspace. Runs under macOS /bin/bash 3.2 and bash 5:
 # /bin/bash scripts/test-commit-gate-adapter.sh [<path to commit-gate.sh>]
-# A copy under test needs hook-bypass.awk and pii-rules.toml beside it.
+# A copy under test needs hook-bypass.awk, estonian-lines.awk and pii-rules.toml beside it.
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -17,6 +17,7 @@ cp "$root/.agents/hooks/commit-gate-adapter.sh" "$ws/.agents/hooks/commit-gate-a
 cp "$root/.agents/hooks/run-hook.mjs" "$ws/.agents/hooks/run-hook.mjs"
 cp "$hook" "$ws/.claude/hooks/commit-gate.sh"
 cp "${hook%/*}/hook-bypass.awk" "$ws/.claude/hooks/hook-bypass.awk"
+cp "${hook%/*}/estonian-lines.awk" "$ws/.claude/hooks/estonian-lines.awk"
 cp "${hook%/*}/pii-rules.toml" "$ws/.claude/hooks/pii-rules.toml"
 chmod +x "$ws/.agents/hooks/commit-gate-adapter.sh" "$ws/.claude/hooks/commit-gate.sh"
 

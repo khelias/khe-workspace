@@ -10,7 +10,7 @@ addresses and all else identifying stay there, never in a public repo.
 ## Communication
 
 - Conversation in Estonian; code, names, comments, commits and docs in English.
-  User-facing strings: correct Estonian, not machine-translated (unsure: ask).
+  User-facing strings: written by the `eesti-keel` skill (unsure: ask).
 - An answer is at most five sentences, read on a phone: the result, a decision's
   reason, what the operator must do. More goes in a file, only when asked. No AI
   tells: emoji, em-dashes (use a hyphen or comma), headers, tables or lists.
@@ -68,10 +68,10 @@ push. In full: [docs/commit-gate.md](docs/commit-gate.md).
 
 - **`git commit` is gated**: the gate runs the repo's `check:` first, so do not
   run it yourself; fix a failure, never work around the gate.
-- **A code commit needs a code review, a running card** of its repo started in
-  the session, and over 200 added code lines that card's reviewed plan; **a file
-  over 10 MB is refused**. Others' dirty files count. `KHE_REVIEW_SKIP`,
-  `KHE_CARD_SKIP`, `KHE_PLAN_SKIP`, `KHE_SIZE_SKIP="<reason>"`: tell why.
+- **A code commit needs a code review, its repo's card** started in the session,
+  and over 200 added code lines that card's reviewed plan; **Estonian text the
+  `eesti-keel` skill; no file over 10 MB**. Others' dirty files count.
+  `KHE_<RULE>_SKIP="<reason>"` (REVIEW, CARD, PLAN, ESTONIAN, SIZE): tell why.
 - **`pr: true` repos stay off `main`**: `git switch -c <branch>` as its own call
   first; `KHE_PR_SKIP="<reason>"` for an emergency. Stage by path, a khe-meta
   plan file in its own commit; `cd` first or `git -C`.

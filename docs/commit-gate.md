@@ -8,8 +8,8 @@ is for changing the hooks or understanding a refusal, not for daily work.
 
 ## Where it runs
 
-- The gate is `.claude/hooks/commit-gate.sh`, with `hook-bypass.awk` and
-  `pii-rules.toml` beside it. Claude Code runs it as a `PreToolUse` hook on
+- The gate is `.claude/hooks/commit-gate.sh`, with `hook-bypass.awk`,
+  `estonian-lines.awk` and `pii-rules.toml` beside it. Claude Code runs it as a `PreToolUse` hook on
   every Bash call; Antigravity runs it through `.agents/hooks/run-hook.mjs`
   and `.agents/hooks/commit-gate-adapter.sh`. What each harness's hook does
   when the gate itself fails is in `CLAUDE.md` "Harness facts" and `GEMINI.md`.
@@ -155,6 +155,30 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
    a file looks binary, since `working-tree-encoding` can store it as text. It
    refuses a commit in a repo with a filled `.git/info/attributes`. Only a
    file that is binary both ways goes unscanned.
+8. **The `eesti-keel` skill for Estonian text.** In every repo, private and
+   `plan_gate: false` ones included, a commit that may add a line of Estonian
+   that people read needs the skill used in the session, once: in Claude Code
+   a `Skill` call to `eesti-keel` or a `Read` of its `SKILL.md`, in
+   Antigravity a `view_file` of that file, in the transcript or a subagent's.
+   `estonian-lines.awk` finds the lines in the staged, unstaged and untracked
+   files. A line counts when one stretch of its text has two words or more
+   and one has `õ`, `ä`, `ö`, `ü` or a double `a` or `u`, or two are common
+   Estonian words (`ja`, `siis`, `kuni`; `on` and `see` are English too, so
+   those two count only side by side), or it stands where Estonian is kept:
+   a file named `et`, an `et:` key, `lang="et"`. Comments, tests, lock files,
+   a line that only moved and Markdown do not count, except the Markdown that
+   is published (khe-bunny-tales `stories/` and `kids/`, khe-makett `makett/`).
+   A story moved into one of those folders counts as new. Not seen: a single
+   word, a short text without any of those signs, a script or stylesheet line
+   over 5,000 characters (a bundle), and what follows the first 20,000
+   characters of any other line.
+   It is checked after the plan and before the personal-data scan.
+   `KHE_ESTONIAN_SKIP="<reason>" git commit ...` skips only this rule and is
+   shown to the operator like the PR skip. Each stop and skip is a line in
+   `~/.local/state/khe/estonian-gate.log`, which names the file and line, not
+   the text, since the personal-data scan has not run yet. The gate sees that the skill was
+   opened, not that it was followed. In 2026-12 it saw about nine in ten of an
+   audit's corrected lines, and it stops about one commit in six.
 
 ## Staging
 
