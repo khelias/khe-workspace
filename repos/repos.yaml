@@ -70,6 +70,13 @@ repos:
     visibility: public
     homepage: https://www.npmjs.com/package/@khelias/geo
     topics: buildings,citygml,estonia,npm-package,open-data,threejs
+  - name: khe-kuul
+    url: https://github.com/khelias/khe-kuul.git
+    check: bash scripts/check.sh
+    description: "Lumekuul, a snow globe with the building at any Estonian address in it, to put right, shake and send"
+    visibility: public
+    homepage: https://kuul.khe.ee/
+    topics: cloudflare-workers,estonia,open-data,snow-globe,threejs,typescript
   - name: khe-study
     url: https://github.com/khelias/khe-study.git
     check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npx playwright test smoke all-games --project=chromium
