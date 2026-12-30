@@ -63,6 +63,13 @@ repos:
     visibility: public
     homepage: https://www.npmjs.com/package/@khelias/ui
     topics: css-custom-properties,design-system,npm-package,react,ui-components
+  - name: khe-geo
+    url: https://github.com/khelias/khe-geo.git
+    check: bash scripts/check.sh
+    description: "Estonian buildings from the state's open data, published to npm as @khelias/geo: address search, building shapes and where walls, windows and doors are"
+    visibility: public
+    homepage: https://www.npmjs.com/package/@khelias/geo
+    topics: buildings,citygml,estonia,npm-package,open-data,threejs
   - name: khe-study
     url: https://github.com/khelias/khe-study.git
     check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npx playwright test smoke all-games --project=chromium
