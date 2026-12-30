@@ -113,28 +113,28 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 
 - Before calling a change done, run the browser tests it touches and view a UI
   change at phone and desktop width; report failures, and what is unverified.
+- **Tests by default**: a calculation gets a unit test, a server one over HTTP,
+  a page's main path one browser test in CI, a fixed bug the test that catches
+  it; test what is seen or returned, not how it is built. A repo may differ.
 - Comments only for a non-obvious why; history goes in the commit message.
-- Trivial changes need no doc update; a touched feature documented nowhere gets
-  a one-line summary; when unsure whether to document, ask.
-- A non-trivial change (feature, moved files, removed concept, behaviour shift)
-  fixes in its commit what it made wrong in READMEs, `ARCHITECTURE.md`,
-  roadmaps, `AGENTS.md`/`CLAUDE.md`, ADRs and docs (a judgement call: would a
+- A trivial change needs no doc update, a touched feature documented nowhere a
+  one-line summary; unsure, ask. A non-trivial one (feature, moved files, lost
+  concept, behaviour shift) fixes in its commit what it made wrong in READMEs,
+  `ARCHITECTURE.md`, roadmaps, `AGENTS.md`/`CLAUDE.md`, ADRs and docs (would a
   fresh agent be misled?); a structural one (library bump, new decision, changed
   build/test/deploy command, new invariant) the repo's `AGENTS.md`; then run
   `python3 scripts/docs-check.py`.
 - An ADR is amended in place for an extension, narrowing or exception; a
   reversal or a move leaves a stub (khe-architecture `AGENTS.md` Rule 4).
-- **Link, don't restate.** Each rule has one home that others cite: a decision
-  in its estate ADR, agent behaviour here, the hooks in "Workspace hooks",
-  harness facts in `CLAUDE.md` and `GEMINI.md`, a shared tool in its repo's
-  `AGENTS.md`, repo set-up in `ESTATE.md`, a procedure only one kind of task
-  needs in its skill (a repo's `AGENTS.md`: `docs-standard`). An Accepted ADR
-  updates its rule's one home, since copies drift unseen.
+- **Link, don't restate.** Each rule has one home that others cite and an
+  Accepted ADR updates: a decision in its estate ADR, agent behaviour here, the
+  hooks in "Workspace hooks", harness facts in `CLAUDE.md` and `GEMINI.md`, a
+  shared tool in its repo's `AGENTS.md`, repo set-up in `ESTATE.md`, a one-task
+  procedure in its skill (a repo's `AGENTS.md`: `docs-standard`).
 - In `AGENTS.md` files, facts beat prohibitions ("Tailwind v3 currently"); hard
   ones only for security and invariants, with an override path.
-- READMEs and docs follow `docs-standard`: root files, the rest in `docs/` in
-  kebab-case, no Mermaid; a UI change that makes a README's picture wrong
-  replaces it in its commit. Edit existing docs; none new unasked.
+- READMEs and docs follow `docs-standard`; a UI change that makes a README's
+  picture wrong replaces it in its commit. Edit existing docs; none new unasked.
 - An automated writer (a bot, a job) joins khe-meta `AMBITIONS.md`'s register
   ([estate ADR-007](https://github.com/khelias/khe-architecture/blob/main/decisions/007-automated-writers.md));
   jobs without the operator are GitHub-hosted Actions, but the factory is on
