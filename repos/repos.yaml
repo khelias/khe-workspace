@@ -2,6 +2,7 @@
 # One "- name:" entry per repo, keys on their own lines; the scripts read
 # this with a line parser, not a YAML library, so keep the flat shape.
 # check: runs in the repo before Claude commits there (.claude/hooks/commit-gate.sh).
+# A public repo whose publishing waits for its browser tests on GitHub leaves them out here.
 # private: true exempts a repo from the gate's personal-data scan; every other
 # repo is scanned (.claude/hooks/pii-rules.toml). The gate blocks commits in a
 # repo inside the workspace that is missing from this list.
@@ -64,7 +65,7 @@ repos:
     topics: css-custom-properties,design-system,npm-package,react,ui-components
   - name: khe-study
     url: https://github.com/khelias/khe-study.git
-    check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npm run -s test:e2e
+    check: npm run -s lint && npm run -s typecheck && npm run -s test:run && npx playwright test smoke all-games --project=chromium
     description: "Lallipall, free learning games for children in Estonian and English: reading, maths, logic and memory"
     visibility: public
     homepage: https://lallipall.ee/
@@ -86,7 +87,7 @@ repos:
     topics: travel,trip-planner
   - name: khe-retk
     url: https://github.com/khelias/khe-retk.git
-    check: npm run -s lint && npm run -s typecheck && npm test --silent && npm run -s demo:build && python3 -B "$(git rev-parse --path-format=absolute --git-common-dir)/../../khe-trips/family/public-scan/scan.py" --repo . --site output/demo/site && npm run -s test:e2e
+    check: npm run -s lint && npm run -s typecheck && npm test --silent && npm run -s build && npm run -s demo:build && python3 -B "$(git rev-parse --path-format=absolute --git-common-dir)/../../khe-trips/family/public-scan/scan.py" --repo . --site output/demo/site
     description: "retk, a family trip atlas read from the trip planner TREK, with a demo of invented trips"
     visibility: public
     homepage: https://khe.ee/trips/
@@ -133,7 +134,7 @@ repos:
     topics: architecture,bim,blender,bonsai,ifc
   - name: khe-stories
     url: https://github.com/khelias/khe-stories.git
-    check: test ! -f package.json || { npm run lint && npm run typecheck && npm test && { test ! -d reader || python3 -m unittest discover -s reader -q; } && npm run build && npm run -s test:e2e; }
+    check: test ! -f package.json || { npm run lint && npm run typecheck && npm test && { test ! -d reader || python3 -m unittest discover -s reader -q; } && npm run build; }
     pr: true
     description: "Unejänku, the bedtime stories app that reads stories aloud, with invented demo stories"
     visibility: public

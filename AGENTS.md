@@ -66,8 +66,8 @@ They bind every harness that loads them: Claude Code, and Antigravity through
 its adapter (`GEMINI.md`); one that cannot (Codex today) does not commit or
 push. In full: [docs/commit-gate.md](docs/commit-gate.md).
 
-- **`git commit` is gated**: the gate runs the repo's `check:` first, so do not
-  run it yourself; fix a failure, never work around the gate.
+- **`git commit` is gated** by the repo's `check:`: do not run it yourself; fix
+  a failure, never work around it. Read GitHub's run after a push.
 - **A code commit needs a code review, its repo's card** started in the session,
   and over 200 added code lines that card's reviewed plan; **Estonian text the
   `eesti-keel` skill; no file over 10 MB**. Others' dirty files count.
@@ -111,8 +111,8 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
 
 ## Code and docs
 
-- Before calling a change done, run its `check:` and view a UI change at phone
-  and desktop width; report failures as failures, and say when it is unverified.
+- Before calling a change done, run the browser tests it touches and view a UI
+  change at phone and desktop width; report failures, and what is unverified.
 - Comments only for a non-obvious why; history goes in the commit message.
 - Trivial changes need no doc update; a touched feature documented nowhere gets
   a one-line summary; when unsure whether to document, ask.

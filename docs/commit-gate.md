@@ -64,7 +64,11 @@ without `-C <absolute path>` refused. Put the `cd` first in the call or use
 
 1. **`check:`.** The gate runs the repo's `check:` from `repos/repos.yaml`
    before the commit and blocks it on failure, with the last 40 lines of
-   output. Fix the cause; never work around the gate. A worktree of
+   output. Fix the cause; never work around the gate. In khe-study,
+   khe-stories and khe-retk the browser tests (all but a short set in
+   khe-study) run on GitHub instead, and publishing waits for them: run the
+   ones a change touches by hand, read the run after the push, and fix a red
+   one, since later changes do not go live either until then. A worktree of
    `repos/<name>` needs its dependencies installed before the first commit.
 2. **The code review.** A commit that may include code, in every gated
    repo, private ones included, needs a review in the session: any staged,
