@@ -3,8 +3,9 @@
   "description": "Opt-outs from automerge. Always last in extends.",
   "packageRules": [
     {
-      "description": "@khelias/ui is never automerged: each header release is reviewed per app (estate ADR-014).",
+      "description": "Our own packages are never automerged: each release is looked at per app (estate ADR-014 and ADR-060).",
       "matchPackageNames": [
+        "@khelias/geo",
         "@khelias/ui"
       ],
       "automerge": false
