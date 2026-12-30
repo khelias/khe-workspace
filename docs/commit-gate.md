@@ -21,8 +21,8 @@ is for changing the hooks or understanding a refusal, not for daily work.
   `.claude/settings.json` and `.agents/hooks.json`). Past that Claude Code blocks
   the commit, while Antigravity's docs say a timed-out hook does not block.
   The check's processes may run on: let them end before trying again.
-- Checks of all sessions on a machine run one at a time, at low priority and
-  with at most four vitest workers (`.claude/hooks/nvm-default.sh`), so a
+- Checks of all sessions on a machine run one at a time, with at most four
+  vitest workers (`.claude/hooks/nvm-default.sh`), so a
   commit in a repo with a `check:` may wait up to five minutes for another's;
   after that it runs beside it. A commit the rules refuse is refused before
   the wait. The queue needs `lockf` or `flock`, so Git Bash has none.
@@ -33,7 +33,7 @@ is for changing the hooks or understanding a refusal, not for daily work.
   every nvm version, oldest first, and `/usr/bin` (macOS's python3 3.9)
   before Homebrew (`.claude/hooks/nvm-default.sh`). The `node-path.sh`
   `SessionStart` hook puts the same two first in the Bash tool's PATH, and
-  gives its commands the same low priority and vitest limit.
+  gives its commands the same vitest limit.
   agent-vm has no Homebrew.
 - The gate reads no rule text from `AGENTS.md`; changing this page or
   `AGENTS.md` does not change what it does.

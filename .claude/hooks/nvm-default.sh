@@ -66,10 +66,11 @@ take_turn() {
     fi 2>/dev/null
 }
 
-# Runs one repo's check in the current folder, below the operator's own programs
-# in priority.
+# Runs one repo's check in the current folder. Not at a lower priority: on macOS
+# `nice` changed nothing measurable, and under `taskpolicy -c utility` khe-study's
+# timed browser tests failed.
 run_check() {
-    VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-$(vitest_workers)}" nice -n 10 bash -c "$1"
+    VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-$(vitest_workers)}" bash -c "$1"
 }
 
 # The folders to put before PATH, nvm's Node first, in tool_path_prefix.

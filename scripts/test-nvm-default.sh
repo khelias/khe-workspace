@@ -75,22 +75,15 @@ result "node-path puts the default first, once" \
 : > "$env_file"
 CLAUDE_ENV_FILE="$env_file" NVM_DIR="$tmp/none" bash "$hook"
 result "node-path without nvm leaves PATH alone" "$? $(grep -c PATH "$env_file")" "0 0"
-if command -v renice >/dev/null 2>&1; then
-    result "the tool's commands run at low priority, however often it is sourced" \
-        "$(($(bash -c ". '$env_file'; . '$env_file'; ps -o ni= -p \$\$") >= 10))" 1
-fi
 result "vitest gets part of the cores" "$(env -u VITEST_MAX_WORKERS bash -c ". '$env_file'; printenv VITEST_MAX_WORKERS")" "$(bash -c ". '$lib'; vitest_workers")"
 result "a session's own vitest limit stays" "$(VITEST_MAX_WORKERS=2 bash -c ". '$env_file'; printenv VITEST_MAX_WORKERS")" 2
 CLAUDE_ENV_FILE="" NVM_DIR="$nvm" bash "$hook"
 result "node-path without an env file exits 0" "$?" 0
 
-# run_check: its exit code and output, and its priority. The gate's queue is in
+# run_check: its exit code and output. The gate's queue is in
 # test-commit-gate.sh.
 run() { bash -c ". '$lib'; run_check \"\$1\"" _ "$1" 2>&1; }
 result "a check's output and failure come through" "$(run 'echo out; echo err >&2; exit 3'; echo "rc $?")" $'out\nerr\nrc 3'
-max=19; [[ "$(uname -s)" != Darwin ]] || max=20
-want=$(($(ps -o ni= -p $$) + 10)) # an agent's shell starts at 10 already
-result "a check runs at low priority" "$(run 'ps -o ni= -p $$' | tr -d ' ')" "$((want > max ? max : want))"
 workers() { bash -c ". '$lib'; getconf() { echo '$1'; }; vitest_workers"; }
 result "vitest workers for 2, 12 and 32 cores, and for no answer" "$(workers 2) $(workers 12) $(workers 32) $(workers '')" "1 4 4 2"
 
