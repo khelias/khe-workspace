@@ -15,6 +15,8 @@ hook="${1:-$root/.claude/hooks/commit-gate.sh}"
 hook_dir="$(cd "$(dirname "$hook")" && pwd -P)"
 tmp="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -r -f -- "$tmp"' EXIT
+# The machine's own check queue must not hold a test up.
+export KHE_CHECK_LOCK="$tmp/check.lock"
 # The machine's own git config must not decide a test.
 export GIT_CONFIG_GLOBAL="$tmp/gitconfig" GIT_CONFIG_NOSYSTEM=1
 printf '[user]\n\tname = Test\n\temail = test@example.com\n' > "$GIT_CONFIG_GLOBAL"

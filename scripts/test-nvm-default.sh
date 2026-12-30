@@ -74,9 +74,18 @@ result "node-path puts the default first, once" \
     "$(PATH="$old" bash -c ". '$env_file'; . '$env_file'; printf '%s' \"\$PATH\"")" "$versions/v24.13.0/bin:$old"
 : > "$env_file"
 CLAUDE_ENV_FILE="$env_file" NVM_DIR="$tmp/none" bash "$hook"
-result "node-path without nvm writes nothing" "$? $(wc -c < "$env_file" | tr -d ' ')" "0 0"
+result "node-path without nvm leaves PATH alone" "$? $(grep -c PATH "$env_file")" "0 0"
+result "vitest gets part of the cores" "$(env -u VITEST_MAX_WORKERS bash -c ". '$env_file'; printenv VITEST_MAX_WORKERS")" "$(bash -c ". '$lib'; vitest_workers")"
+result "a session's own vitest limit stays" "$(VITEST_MAX_WORKERS=2 bash -c ". '$env_file'; printenv VITEST_MAX_WORKERS")" 2
 CLAUDE_ENV_FILE="" NVM_DIR="$nvm" bash "$hook"
 result "node-path without an env file exits 0" "$?" 0
+
+# run_check: its exit code and output. The gate's queue is in
+# test-commit-gate.sh.
+run() { bash -c ". '$lib'; run_check \"\$1\"" _ "$1" 2>&1; }
+result "a check's output and failure come through" "$(run 'echo out; echo err >&2; exit 3'; echo "rc $?")" $'out\nerr\nrc 3'
+workers() { bash -c ". '$lib'; getconf() { echo '$1'; }; vitest_workers"; }
+result "vitest workers for 2, 12 and 32 cores, and for no answer" "$(workers 2) $(workers 12) $(workers 32) $(workers '')" "1 4 4 2"
 
 # A helper that is missing, or stops part way, must leave the env file empty.
 mkdir -p "$tmp/broken"

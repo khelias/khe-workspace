@@ -700,9 +700,15 @@ tmp_root="$(mktemp -d)" && [[ -d "$tmp_root" ]] || fail "no temporary directory 
 trap 'rm -r -f -- "$tmp_root"' EXIT
 
 # A check runs on nvm's default Node and Homebrew's tools rather than the
-# oldest Node and macOS's python3 on PATH. Without the helper, PATH stands.
+# oldest Node and macOS's python3 on PATH, and waits for other sessions' checks.
+# Without the helper, PATH stands and the check runs at once.
 tool_path_prefix=""
-. "${BASH_SOURCE[0]%/*}/nvm-default.sh" 2>/dev/null || resolve_tool_path() { tool_path_prefix=""; }
+. "${BASH_SOURCE[0]%/*}/nvm-default.sh" 2>/dev/null || {
+    resolve_tool_path() { tool_path_prefix=""; }
+    run_check() { bash -c "$1"; }
+    open_turn() { return 1; }
+}
+rules_only=""
 
 gate() {
     local dir="$1"
@@ -1051,9 +1057,11 @@ gate() {
 
     check="$(yaml_key check)"
     [[ -n "$check" ]] || return 0
+    [[ -z "$rules_only" ]] || { : > "$tmp_root/has-check"; return 0; }
 
     resolve_tool_path
-    if ! out="$(cd "$top" && PATH="${tool_path_prefix:+$tool_path_prefix:}$PATH" bash -c "$check" 2>&1)"; then
+    # Only the gate itself holds the turn (9), not a check that outlives it.
+    if ! out="$(exec 9>&-; cd "$top" && PATH="${tool_path_prefix:+$tool_path_prefix:}$PATH" run_check "$check" 2>&1)"; then
         {
             echo "commit-gate: '$check' failed in $label; commit blocked."
             echo "Fix the failure, then commit again. Last lines of output:"
@@ -1063,6 +1071,13 @@ gate() {
     fi
 }
 
+# While another session's gate has the turn, the rules run first, so a commit
+# they refuse does not wait. They run again after the wait, on what the commit
+# holds by then. Past the wait the check runs beside the other one.
+if open_turn && ! take_turn 0; then
+    (rules_only=1; for d in "${dirs[@]}"; do gate "$d"; done) >/dev/null || exit 2
+    [[ ! -e "$tmp_root/has-check" ]] || take_turn "${KHE_CHECK_WAIT:-300}"
+fi
 for d in "${dirs[@]}"; do gate "$d"; done
 # A skipped rule is shown to the operator, not only to Claude.
 msgs=()

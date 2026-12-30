@@ -17,6 +17,8 @@ hook="${1:-$root/.claude/hooks/commit-gate.sh}"
 hook_dir="$(cd "$(dirname "$hook")" && pwd -P)"
 tmp="$(mktemp -d)"
 trap 'rm -r -f -- "$tmp"' EXIT
+# The machine's own check queue must not hold a test up.
+export KHE_CHECK_LOCK="$tmp/check.lock"
 
 ws="$tmp/ws"
 mkdir -p "$ws/.claude/hooks" "$ws/repos/khe-meta/plans"
@@ -44,6 +46,15 @@ printf '# Outside\n\n**Plan review:** 3 (0 dropped)\n' > "$ws/repos/khe-meta/out
         echo "    private: true"
         echo "    check: true"
     done
+    for n in slow1 slow2 slow3; do
+        echo "  - name: $n"
+        echo "    url: https://example.invalid/$n.git"
+        echo "    private: true"
+        echo "    check: [ ! -e '$tmp/hang' ] || { touch '$tmp/hung'; exec sleep 8; }; echo in >> '$tmp/turns'; sleep 0.4; echo out >> '$tmp/turns'"
+    done
+    echo "  - name: no-check"
+    echo "    url: https://example.invalid/no-check.git"
+    echo "    private: true"
     echo "  - name: records"
     echo "    url: https://example.invalid/records.git"
     echo "    private: true"
@@ -482,6 +493,46 @@ check "a staged line taken out only on disk is blocked" 2 "$r" "git commit -m x"
 mv "$ws/.claude/hooks/estonian-lines.awk" "$tmp/lines.awk"
 check "without estonian-lines.awk it is blocked with the way out" 2 "$r" "git commit -m x" "$with_skill" 'KHE_ESTONIAN_SKIP="<reason>"'
 mv "$tmp/lines.awk" "$ws/.claude/hooks/estonian-lines.awk"
+
+# The queue: one check at a time, and what waits for it.
+if command -v flock >/dev/null 2>&1 || command -v lockf >/dev/null 2>&1; then
+    for n in slow1 slow2 slow3; do repo "$n"; lines 5 > "$r/a.py"; git -C "$r" add a.py; done
+    for n in slow1 slow2 slow3; do
+        check "$n commits while others do" 0 "$ws/repos/$n" "git commit -m x" "$reviewed" > "$tmp/$n.out" &
+    done
+    wait
+    cat "$tmp"/slow?.out; fails=$((fails + $(cat "$tmp"/slow?.out | grep -c '^FAIL')))
+    if [[ "$(tr '\n' ' ' < "$tmp/turns")" == "in out in out in out " ]]; then echo "ok   checks run one at a time"
+    else echo "FAIL checks run one at a time: $(tr '\n' ' ' < "$tmp/turns")"; fails=$((fails + 1)); fi
+
+    # A gate killed in the middle of its check leaves the turn to the next one.
+    : > "$tmp/hang"
+    jq -n --arg cwd "$ws/repos/slow1" --arg t "$reviewed" '{tool_input: {command: "git commit -m x"}, cwd: $cwd, transcript_path: $t}' > "$tmp/in"
+    CLAUDE_PROJECT_DIR="$ws" /bin/bash "$gate" < "$tmp/in" > /dev/null 2>&1 & killed=$!
+    until [[ -e "$tmp/hung" ]]; do sleep 0.05; done
+    kill -9 "$killed"; wait "$killed" 2>/dev/null
+    if (. "$ws/.claude/hooks/nvm-default.sh"; open_turn; take_turn 0); then echo "ok   a killed gate gives its turn back"
+    else echo "FAIL a killed gate gives its turn back"; fails=$((fails + 1)); fi
+    rm -f "$tmp/hang"
+
+    # Another gate has the turn from here on.
+    (. "$ws/.claude/hooks/nvm-default.sh"; open_turn; take_turn 0; : > "$tmp/held"; exec sleep 60) & holder=$!
+    until [[ -e "$tmp/held" ]]; do sleep 0.05; done
+    took() { # took <name> <most seconds>
+        if ((SECONDS <= $2)); then echo "ok   $1"; else echo "FAIL $1: took $SECONDS s"; fails=$((fails + 1)); fi
+    }
+    export KHE_CHECK_WAIT=20
+    SECONDS=0; check "a commit without a review is refused in the queue" 2 "$ws/repos/slow1" "git commit -m x" "$(transcript bare '{}')"
+    took "it is refused without the wait" 10
+    repo no-check; printf 'x\n' > "$r/a.md"; git -C "$r" add a.md
+    SECONDS=0; check "a repo without a check commits past the queue" 0 "$r" "git commit -m x" "$reviewed"
+    took "it does not wait" 10
+    export KHE_CHECK_WAIT=1; : > "$tmp/turns"
+    check "a commit goes on once it has waited long enough" 0 "$ws/repos/slow1" "git commit -m x" "$reviewed"
+    if grep -q out "$tmp/turns"; then echo "ok   its check ran"; else echo "FAIL its check did not run"; fails=$((fails + 1)); fi
+    unset KHE_CHECK_WAIT
+    kill "$holder"; wait "$holder" 2>/dev/null
+fi
 
 [[ $fails -eq 0 ]] || { echo "$fails failed"; exit 1; }
 echo "all passed"
