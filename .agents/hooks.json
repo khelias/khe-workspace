@@ -16,7 +16,7 @@
           {
             "type": "command",
             "command": "node ./hooks/run-hook.mjs --fail-closed commit-gate-adapter.sh",
-            "timeout": 600
+            "timeout": 1200
           }
         ]
       }

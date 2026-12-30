@@ -10,6 +10,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 hook="${1:-$root/.claude/hooks/commit-gate.sh}"
 tmp="$(mktemp -d)"
 trap 'rm -r -f -- "$tmp"' EXIT
+# The machine's own check queue must not hold a test up.
+export KHE_CHECK_LOCK="$tmp/check.lock"
 
 ws="$tmp/ws"
 mkdir -p "$ws/.agents/hooks" "$ws/.claude/hooks" "$ws/repos"
