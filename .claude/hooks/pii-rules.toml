@@ -60,6 +60,8 @@ regexes = [
   # Resend's public test sender, and Taskukodu's sending address on its own mail subdomain: senders, not people
   '''^onboarding@resend\.dev$''',
   '''^tellimus@mail\.taskukodu\.ee$''',
+  # the public addresses of the company and its brands, forwarded by Cloudflare (operator, 2026-12-30)
+  '''^info@(?:khe|taskukodu|lallipall)\.ee$''',
 ]
 
 [[rules]]
