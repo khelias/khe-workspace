@@ -137,9 +137,9 @@ one, so this file and `CLAUDE.md` stay within 200 lines; one-offs go to memory.
   picture wrong replaces it in its commit. Edit existing docs; none new unasked.
 - An automated writer (a bot, a job) joins khe-meta `AMBITIONS.md`'s register
   ([estate ADR-007](https://github.com/khelias/khe-architecture/blob/main/decisions/007-automated-writers.md));
-  jobs without the operator are GitHub-hosted Actions, but the factory is on
-  agent-vm (ADR-059; "peata tehas" there: `touch ~/khe/.factory/off`, "käivita":
-  `rm` it); this root's Renovate automerge is undone by reverting its commit.
+  jobs without the operator are GitHub-hosted Actions, but on agent-vm the
+  morning note and the factory (ADR-059; "peata tehas" there: `touch
+  ~/khe/.factory/off`, "käivita": `rm` it); revert undoes a Renovate automerge.
 - Every web app runs `khe-design-lint` against a baseline that only shrinks
   ([estate ADR-035](https://github.com/khelias/khe-architecture/blob/main/decisions/035-family-shell-and-design-check-with-its-exceptions.md),
   khe-ui `AGENTS.md`). Verification artifacts go to the session scratchpad.

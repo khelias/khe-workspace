@@ -1,6 +1,6 @@
 ---
 name: next
-description: Answer "what should I do next" from what the estate already records - unfinished work first, then the cards that wait, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, the short morning list of what waits on the operator, which also makes the cards that are missing. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
+description: Answer "what should I do next" from what the estate already records - unfinished work first, then the cards that wait, all sized against the time the operator has and checked against git, and on the operator's word starts the startable plans; with `hommik`, makes the cards that are missing and shows the morning note. Writes no file; the counterpart of retro. Use when the operator asks what to do next, what is pending, what the state of the open sessions is, or "mis järgmiseks", and when they say "pane tööd käima" or "start the ready work".
 ---
 
 # Next
@@ -172,12 +172,15 @@ and the closing question.
   power; and that the hourly task `resume-on-limit-reset` resumes a session
   the usage limit stopped, while the app is open.
 
-## 7. The morning list (`hommik`)
+## 7. Missing cards (`hommik`)
 
-The desktop's scheduled task `hommikune-ulevaade` runs this each morning
-with nobody there to answer, so ask nothing and message no session. Do step
-2 only, without the docs check and the agent-loop numbers. Then make the
-missing cards (the operator, 2026-12-27), and nothing else:
+The morning note itself comes from agent-vm (`scripts/morning-note.py`,
+khe-homelab `infrastructure/agent-vm.md`), made from the cards alone. The
+laptop's scheduled task `hommikune-ulevaade` runs this section before it,
+since only the laptop sees its own sessions' closing messages. Nobody is
+there to answer, so ask nothing and message no session. Run
+`scripts/session-ends.py`, make the missing cards (the operator, 2026-12-27),
+and nothing else:
 
 - One card for each step of the operator's, or piece of work found and left
   undone, that stands only in a closing message of `session-ends.py`. Not for
@@ -193,24 +196,10 @@ missing cards (the operator, 2026-12-27), and nothing else:
   what is wanted, names the session's title and `local_` id, and says where
   the result lies; what lies only in a session's scratchpad is copied into it,
   since a restart clears that. No secret, address or command from the message.
-- At most five a morning, the rest named as "kaardita". A `new` that fails is
-  not tried another way: name the step as "kaardita" and say why.
+- At most five a morning. A `new` that fails is not tried another way.
 
-Answer with at most five lines, a dated one first, then the one that holds up the most
-other work (**Ootab teist tööd** names the blockers):
+Answer in one or two Estonian lines: the cards made, each linked, and what
+stayed without a card and why, with the session's link.
 
-- what the factory did last night comes right after a dated one, in one line: its
-  own line from its card (#240), and a change of its that waits for a look (a
-  card in "Vaata üle" whose Seis starts with "Tehas:"). A date before
-  yesterday, or no such line, means that it did not run: say so;
-- each line: what the operator has to do in their own words, about how
-  long it takes, what stands behind it, and the card's link; "kaardita"
-  at its end, with the session's link, when it got no card;
-- then one line with the cards made this morning, each linked, when there are
-  any;
-- then one line for work that stopped and needs nobody, named so that the
-  operator can say "jätka", one line with what `cards.py check` printed, when
-  it did, and one line with the count of the rest.
-
-All prints that wait for "prindi" are one line. What could not be checked is
-said as unchecked. With nothing waiting, one sentence says so.
+When the operator types it, run `python3 scripts/morning-note.py` outside the
+sandbox after that and answer with its list.
