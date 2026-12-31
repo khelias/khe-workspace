@@ -131,8 +131,8 @@ def open_session(text, now):
     for old in tmux("list-sessions", "-F", "#{session_name}").stdout.split():
         if old != yesterday:
             tmux("kill-session", "-t", f"={old}")
-    # Given as separate words, so that no shell reads a card's title. Manual mode, so that what the
-    # list might talk the session into asks first; the operator can change the mode in the app.
+    # Given as separate words, so that no shell reads a card's title. The mode is the VM's
+    # own, auto (the operator, 2026-12-31); ASKS holds what must not go out before an answer.
     tmux("new-session", "-d", "-s", today, "-x", "150", "-y", "50", "-c", str(cards.ROOT), "claude",
          "--remote-control", f"Hommik {now.day}.{now.month:02}", "--model", "opus",
          "--allowedTools=Bash(sleep 100),PushNotification,ToolSearch",
