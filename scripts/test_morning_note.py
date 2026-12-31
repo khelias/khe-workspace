@@ -92,6 +92,36 @@ class Note(unittest.TestCase):
         self.assertEqual(mn.plain("Töö](http://x)\n\n# Uus `käsk` <b>"), "Töö (http://x) # Uus käsk b")
         self.assertEqual(len(mn.plain("a" * 500)), 120)
 
+    def test_minutes_are_added_up_from_the_jobs_of_every_private_repo(self):
+        asked = []
+
+        def gh(args, seconds):
+            path = args[2]
+            asked.append(path)
+            if path.startswith("user/repos"):
+                return "me/a\nme/b\n"
+            if "/jobs?" in path:
+                return {"1": "61\n30\n", "2": "0\n", "3": ""}[path.split("/")[5]]
+            return "1\n2\n" if path.startswith("repos/me/a/") else "3\n"
+        with mock.patch.object(cards, "gh", gh):
+            self.assertEqual(mn.minutes_used(NOW), 4)
+        self.assertEqual(sum("created=>=2026-12-01" in path for path in asked), 2)
+
+    def test_one_failed_call_is_tried_again(self):
+        answers = [cards.ApiError("HTTP 502"), "me/a\n", "1\n", "61\n"]
+        with mock.patch.object(cards, "gh", side_effect=answers), mock.patch.object(mn.time, "sleep"):
+            self.assertEqual(mn.minutes_used(NOW), 2)
+
+    def test_minutes_are_told_when_low_or_not_counted(self):
+        def line(**answer):
+            with mock.patch.object(mn, "minutes_used", **answer), mock.patch.object(mn.sys, "stderr"):
+                return mn.minutes_line(NOW)
+        self.assertEqual(line(return_value=mn.WARN_MINUTES - 1), "")
+        self.assertIn("umbes 1500", line(return_value=mn.WARN_MINUTES))
+        self.assertIn("otsas", line(return_value=1989))
+        self.assertIn("ei õnnestunud", line(side_effect=cards.Unreachable("x")))
+        self.assertIn("umbes 1500", mn.note([], [], set(), SINCE, NOW, "umbes 1500"))
+
     def opened(self, shows):
         """What tmux was asked, and whether the push was seen, when the session's screen shows `shows`."""
         asked = []

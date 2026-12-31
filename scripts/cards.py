@@ -109,7 +109,7 @@ class ApiError(Exception):
     code = 5
 
 
-def gh(args, payload=None):
+def gh(args, payload=None, seconds=GH_SECONDS):
     """gh's output. Every failure raises, so none reads as "no cards"."""
     try:
         done = subprocess.run(
@@ -118,12 +118,12 @@ def gh(args, payload=None):
             stdin=subprocess.DEVNULL if payload is None else None,
             capture_output=True,
             encoding="utf-8",
-            timeout=GH_SECONDS,
+            timeout=seconds,
         )
     except FileNotFoundError:
         raise NoLogin("gh is not installed; install it and run `gh auth login`") from None
     except subprocess.TimeoutExpired:
-        raise Unreachable(f"GitHub did not answer in {GH_SECONDS} s") from None
+        raise Unreachable(f"GitHub did not answer in {seconds} s") from None
     if done.returncode == 0:
         return done.stdout
     said = " ".join(done.stderr.split())[:300]

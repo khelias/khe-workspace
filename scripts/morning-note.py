@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The morning note: what the factory finished in the night, what waits for a
-look, what is new on the operator's desk.
+look, what is new on the operator's desk, and when GitHub's free minutes run low.
 
 On agent-vm a timer opens it each morning as a session of its own in the
 Claude phone app (khe-homelab `infrastructure/agent-vm.md`), so it needs no
@@ -18,10 +18,12 @@ so opening it again would only show it twice.
 
 import datetime
 import json
+import math
 import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
 import cards
@@ -31,6 +33,14 @@ FACTORY_CARD = 240
 BY_FACTORY = "Tehas:"
 NIGHT_RE = re.compile(r"^Tehas (\d{4}-\d{2}-\d{2}): .*Kulu kokku (.+?) \$\.", re.S)
 SHOWN = 5
+# What GitHub gives the private repos in a month; past it their checks do not start.
+FREE_MINUTES = 2000
+WARN_MINUTES = 1500
+# The sum comes out a little under GitHub's own, and a job that was refused adds nothing to it.
+SPENT_MINUTES = 1950
+# The seconds of each job that ran on GitHub's machines, reruns too.
+JOB_SECONDS = """.jobs[] | select(.completed_at and .runner_id > 0 and (.labels | index("self-hosted") | not))
+  | (.completed_at | fromdate) - (.started_at | fromdate)"""
 # A tmux server of its own, so that no other session is closed with it.
 TMUX = ("tmux", "-u", "-L", "morning")
 HANDED = """query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) {
@@ -89,7 +99,48 @@ def handed(since):
         after = page["pageInfo"]["endCursor"]
 
 
-def note(open_cards, done, fresh, evening, now):
+def minutes_used(now):
+    """The private repos' minutes this month, added up from their jobs: GitHub's own sum needs the `user` scope,
+    which the VM's login does not have. In December 2026 this gave 1989 where GitHub said 2000."""
+    def lines(path, pick):
+        call = ["api", "--paginate", path, "-q", pick]
+        try:
+            return cards.gh(call, seconds=60).split()
+        except (cards.Unreachable, cards.ApiError):
+            # One of the hundreds of calls may fail.
+            time.sleep(2)
+            return cards.gh(call, seconds=60).split()
+
+    def runs(repo):
+        return [f"repos/{repo}/actions/runs/{n}/jobs?per_page=100&filter=all"
+                for n in lines(f"repos/{repo}/actions/runs?per_page=100&created=>={month}", ".workflow_runs[].id")]
+
+    def minutes(jobs):
+        # GitHub bills each started minute of a job.
+        return sum(max(1, math.ceil(float(seconds) / 60)) for seconds in lines(jobs, JOB_SECONDS))
+
+    month = now.astimezone(datetime.timezone.utc).strftime("%Y-%m-01")
+    with ThreadPoolExecutor(8) as pool:
+        repos = lines("user/repos?affiliation=owner&visibility=private&per_page=100", ".[].full_name")
+        return sum(pool.map(minutes, [run for some in pool.map(runs, repos) for run in some]))
+
+
+def minutes_line(now):
+    """Nothing while there are enough; a count that failed is told, so that silence means enough."""
+    try:
+        used = minutes_used(now)
+    except (cards.Unreachable, cards.NoLogin, cards.ApiError) as error:
+        print(f"GitHub minutes not counted: {error}", file=sys.stderr)
+        return "GitHubi tasuta minuteid ei õnnestunud täna kokku lugeda."
+    if used < WARN_MINUTES:
+        return ""
+    if used >= SPENT_MINUTES:
+        return f"GitHubi {FREE_MINUTES} tasuta minutit on otsas: privaatsete repode kontrollid seisavad kuu lõpuni."
+    return (f"GitHubi {FREE_MINUTES} tasuta minutist on sel kuul kulunud umbes {round(used, -1)}. "
+            "Kui need otsa saavad, seisavad privaatsete repode kontrollid kuu lõpuni.")
+
+
+def note(open_cards, done, fresh, evening, now, minutes=""):
     factory = next((c for c in open_cards if c.number == FACTORY_CARD), None)
     night = NIGHT_RE.match(cards.note_of(factory.body)) if factory else None
     ran = bool(night) and night[1] == evening.date().isoformat()
@@ -117,6 +168,8 @@ def note(open_cards, done, fresh, evening, now):
     part("Vaata üle:", looks)
     part("Uut sinu laual:", new)
     part("Selle taga ootab kõige rohkem tööd:", [first] if first and behind[first.number] and first not in looks[:SHOWN] + new[:SHOWN] else [])
+    if minutes:
+        parts.append(minutes)
     parts.append(f"Kokku ootab sind {len(mine)} {'kaart' if len(mine) == 1 else 'kaarti'}.")
     return "\n\n".join(parts) + "\n"
 
@@ -150,7 +203,7 @@ def open_session(text, now):
 def main(argv):
     now = datetime.datetime.now(HOME)
     evening = evening_before(now)
-    text = note(cards.open_cards(), finished(evening), handed(now - datetime.timedelta(days=1)), evening, now)
+    text = note(cards.open_cards(), finished(evening), handed(now - datetime.timedelta(days=1)), evening, now, minutes_line(now))
     if argv == ["--open"]:
         if not open_session(text, now):
             print("the session was opened, but no push to the phone was seen", file=sys.stderr)
