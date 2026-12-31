@@ -134,7 +134,7 @@ def open_session(text, now):
     # Given as separate words, so that no shell reads a card's title. Manual mode, so that what the
     # list might talk the session into asks first; the operator can change the mode in the app.
     tmux("new-session", "-d", "-s", today, "-x", "150", "-y", "50", "-c", str(cards.ROOT), "claude",
-         "--remote-control", f"Hommik {now.day}.{now.month:02}", "--model", "opus", "--permission-mode", "manual",
+         "--remote-control", f"Hommik {now.day}.{now.month:02}", "--model", "opus",
          "--allowedTools=Bash(sleep 100),PushNotification,ToolSearch",
          "--settings", json.dumps({"permissions": {"ask": ASKS}}), PROMPT + text, check=True)
     until = time.monotonic() + PUSH_SECONDS
