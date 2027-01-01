@@ -3,6 +3,6 @@
   "private": true,
   "description": "Pins the third-party MCP server that ../paperless-mcp.sh starts",
   "dependencies": {
-    "paperless-ngx-mcp": "3.6.1"
+    "paperless-ngx-mcp": "3.6.2"
   }
 }
