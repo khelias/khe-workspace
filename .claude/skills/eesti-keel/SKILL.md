@@ -47,7 +47,8 @@ filled with Estonian words. A spellchecker passes them: every word is right, the
 - **One name per thing** on a site: `rg` how the other strings call it (`tähti`, not `tärne`).
 - **A blind read** of more than about ten new strings, or any for a public page: a new subagent gets only the Estonian
   strings and where each one stands, not the English, the diff or a suspicion, and says which sound translated.
-  It suspects, the next section decides.
+  For a public page Gemini reads the same strings beside it (the `second-model` skill); where it cannot, the
+  report says so. They suspect, the next section decides.
 
 ## Check a doubt before calling it wrong
 
