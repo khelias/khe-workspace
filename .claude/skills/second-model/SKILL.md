@@ -1,6 +1,6 @@
 ---
 name: second-model
-description: Get a blind second opinion from a model outside Claude's family - Gemini, read-only, through the operator's Antigravity subscription - with scripts/second-model.sh. Use when eesti-keel sends a public Estonian text to its blind read, and when the operator asks what Gemini or Antigravity thinks, for another model's view, or to "räägi antigravityga". Holds how to write the brief, what may never be sent, and how to weigh the answer.
+description: Get a blind second opinion from a model outside Claude's family - Gemini, read-only, through the operator's Antigravity subscription - with scripts/second-model.sh. Use when eesti-keel sends a public Estonian text to its blind read, beside the code-reviewer agent on a risky change of a public repo (scripts/second-model-diff.sh), and when the operator asks what Gemini or Antigravity thinks, for another model's view, or to "räägi antigravityga". Holds how to write the brief, what may never be sent, and how to weigh the answer.
 ---
 
 # Second model
@@ -14,7 +14,29 @@ Only what is public or is about to be: Google may keep it, its people may read i
 telemetry off does not end that. Never family, client or order data, khe-meta, `house/`, device ids,
 addresses, names or a secret. A text that mixes them is cut first or not sent.
 
-## Ask
+## A risky change of a public repo
+
+Beside the `code-reviewer` agent, before the commit, when a fault would be costly or hard to see: touch,
+pointer and sound on phones, timing and races, saved data and its migrations, dates and statistics, caching
+and offline, money, sign-in. Not for words, looks, docs or a change of a few plain lines.
+
+```bash
+scripts/second-model-diff.sh <repo> "<what the change is for, a sentence>" [<commit or range>] [-- <path>...]
+```
+
+It reads what is staged, or the change since a commit or in a range. It refuses a private repo, a secret and
+the personal data that has a pattern; a name, a street address or another remote's branch it does not know,
+so read the diff for those first. It stops at 15 reads a day and under 30% of the week.
+
+Start it in the background with the reviewer: about two minutes and a third of a percent of the week. On
+exit 1, 2 or 3 go on with Claude's review alone. Name in the report what only Gemini found, so that it shows
+whether it earns its place.
+
+Six excerpts with a fault that was found later, read blind on 2027-01-01: Gemini saw five, Claude four; only
+Gemini saw that `touch-action` stood on a pseudo-element, where a phone does not read it. The slower
+`gemini-4-neon-high` saw the same five at twice the cost.
+
+## Ask about a text
 
 1. Write one file in the scratchpad, `brief.md`: the task first, then the whole text (strings numbered,
    each with where it stands), under 30 KB. Gemini can open no file, so a path in it is useless.
@@ -43,5 +65,4 @@ Check each finding at its source (EKI, the code, the page) before acting on it. 
 likely real. Found by one: as good as its evidence; Gemini faults good sentences too, "sure" included. Report what was taken and what was dropped, in a
 sentence, not both lists.
 
-Used for Estonian so far. Another use (a plan, a risky diff) is a brief of its own here, tried once
-beside the Claude reviewer before it becomes a rule.
+A plan is in khe-meta and so never goes out.

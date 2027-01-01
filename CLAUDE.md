@@ -12,10 +12,10 @@ skills unasked at default effort; no `/effort ultracode` or workflows unasked.
   **execute** its `/goal` line, **checked against the plan** by `plan-checker`.
 - **Review** every code change (docs aside) before committing: `/simplify` if
   over 200 code lines, always the `code-reviewer` agent at medium (`high` if
-  risky or public), never the session that wrote it; `/security-review` via
-  `security-reviewer`, whose report does not end the turn, for an
-  internet-facing surface (adventure proxy, nginx, Cloudflare or tunnel config,
-  GitHub workflows) or the commit gate. Verify, fix and name dropped findings.
+  risky or public), never the session that wrote it, and on a risky public one
+  Gemini (`second-model` skill); `/security-review` (`security-reviewer`, whose
+  report does not end the turn) for the commit gate or an internet-facing part
+  (proxy, nginx, Cloudflare, workflows). Verify, fix and name dropped findings.
 - **See it working** (UI: in the browser pane); **close out** with
   `retro`; `agent-metrics` weekly; `docs-standard` for READMEs and docs.
 - **Ask with the question card** (recommended first) a bounded choice that
